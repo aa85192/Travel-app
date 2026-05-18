@@ -3,34 +3,38 @@ import { ModalShell } from './ModalShell';
 import { SpotFormFields } from './SpotFormFields';
 import { useTripStore } from '../../stores/tripStore';
 import { useUIStore } from '../../stores/uiStore';
-import { Spot, SpotCategory } from '../../types';
+import { Spot } from '../../types';
+
+const EMPTY_SPOT: Partial<Spot> = {
+  category: 'attraction',
+  duration: 60,
+  tags: [],
+  photo: '',
+};
 
 export const AddSpotModal: React.FC = () => {
   const { activeModal, editingContext, closeModal, addToast } = useUIStore();
   const { addSpot } = useTripStore();
-  const [formData, setFormData] = useState<Partial<Spot>>({
-    category: 'attraction',
-    duration: 60,
-    tags: [],
-    photo: 'https://images.unsplash.com/photo-1517154421773-0529f29ea451?auto=format&fit=crop&q=80&w=1000',
-  });
+  const [formData, setFormData] = useState<Partial<Spot>>(EMPTY_SPOT);
 
   useEffect(() => {
     if (activeModal === 'add-spot') {
-      setFormData({
-        category: 'attraction',
-        duration: 60,
-        tags: [],
-        photo: 'https://images.unsplash.com/photo-1517154421773-0529f29ea451?auto=format&fit=crop&q=80&w=1000',
-      });
+      setFormData({ ...EMPTY_SPOT });
     }
   }, [activeModal]);
 
   const handleSave = () => {
-    if (!editingContext?.dayNumber) return;
-    
-    if (!formData.name || !formData.lat || !formData.lng) {
-      addToast('請填寫必填欄位', 'error');
+    if (!editingContext?.dayNumber) {
+      addToast('找不到要新增到的日子，請重開行程後再試', 'error');
+      return;
+    }
+
+    if (!formData.name?.trim()) {
+      addToast('請輸入景點名稱', 'error');
+      return;
+    }
+    if (!Number.isFinite(formData.lat) || !Number.isFinite(formData.lng)) {
+      addToast('請先選擇地點或輸入經緯度', 'error');
       return;
     }
 

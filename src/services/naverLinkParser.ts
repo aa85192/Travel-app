@@ -21,6 +21,19 @@ export async function parseNaverMapLink(url: string) {
   return { error: 'UNSUPPORTED_URL' };
 }
 
+// Korea/Jeju roughly within (33.0–38.7° N, 124.5–132.0° E). Anything outside
+// is almost certainly a parser misfire (e.g. Naver changed their URL format
+// and we picked up the wrong number), so reject it rather than silently
+// dropping the user at a wrong pin.
+const KOREA_BOUNDS = { latMin: 33.0, latMax: 38.7, lngMin: 124.5, lngMax: 132.0 };
+function isInKorea(lat: number, lng: number): boolean {
+  return (
+    Number.isFinite(lat) && Number.isFinite(lng) &&
+    lat >= KOREA_BOUNDS.latMin && lat <= KOREA_BOUNDS.latMax &&
+    lng >= KOREA_BOUNDS.lngMin && lng <= KOREA_BOUNDS.lngMax
+  );
+}
+
 /**
  * 從完整 URL 抽取座標與名稱
  */
@@ -39,7 +52,7 @@ function parseFullUrl(url: string) {
   if (lngMatch) result.lng = parseFloat(lngMatch[1]);
 
   // 備援：抽 c= 參數（地圖中心點格式如 c=126.977,37.5796,15,0,0,0,dh）
-  if (!result.lat) {
+  if (result.lat == null || result.lng == null) {
     const cMatch = url.match(/[?&]c=(-?\d+\.?\d+),(-?\d+\.?\d+)/);
     if (cMatch) {
       result.lng = parseFloat(cMatch[1]);
@@ -53,16 +66,14 @@ function parseFullUrl(url: string) {
     result.name = decodeURIComponent(searchMatch[1]);
   }
 
-  const placePathMatch = url.match(/placePath=([^&]+)/);
-  if (placePathMatch) {
-    const decoded = decodeURIComponent(placePathMatch[1]);
-    // placePath 通常是 /home 或包含名稱，視情況提取
-    if (decoded.includes('/home')) {
-      // Try to extract name from URL if possible
-    }
+  if (result.lat == null || result.lng == null) {
+    return { error: 'NO_COORDINATES' };
   }
-
-  return result.lat && result.lng ? result : { error: 'NO_COORDINATES' };
+  if (!isInKorea(result.lat, result.lng)) {
+    console.warn('[naverLinkParser] parsed coords outside Korea bounds:', result.lat, result.lng, 'from', url);
+    return { error: 'COORDINATES_OUT_OF_BOUNDS' };
+  }
+  return result;
 }
 
 /**

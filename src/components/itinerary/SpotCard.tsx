@@ -190,11 +190,23 @@ export const SpotCard: React.FC<SpotCardProps> = ({ spot, dayNumber, index, dayD
 
   useEffect(() => {
     if (!dayDate) return;
+    let cancelled = false;
     setWeatherLoaded(false);
-    fetchSpotWeather(spot.lat, spot.lng, dayDate).then(w => {
-      setDayWeather(w);
-      setWeatherLoaded(true);
-    });
+    fetchSpotWeather(spot.lat, spot.lng, dayDate)
+      .then((w) => {
+        if (cancelled) return;
+        setDayWeather(w);
+        setWeatherLoaded(true);
+      })
+      .catch((e) => {
+        if (cancelled) return;
+        console.warn('[SpotCard] weather fetch failed:', e);
+        setDayWeather(null);
+        setWeatherLoaded(true);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [spot.lat, spot.lng, dayDate]);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const { openModal, addToast } = useUIStore();
@@ -448,7 +460,7 @@ export const SpotCard: React.FC<SpotCardProps> = ({ spot, dayNumber, index, dayD
               )}
 
               <div className="flex space-x-2 pt-2">
-                <button 
+                <button
                   onClick={(e) => {
                     e.stopPropagation();
                     openInNaverMap({ lat: spot.lat, lng: spot.lng, name: spot.name });
@@ -457,7 +469,24 @@ export const SpotCard: React.FC<SpotCardProps> = ({ spot, dayNumber, index, dayD
                 >
                   在 Naver Map 查看
                 </button>
-                <button className="px-4 py-2.5 bg-white border border-milk-tea-200 text-milk-tea-500 rounded-2xl text-xs font-bold hover:bg-milk-tea-50 transition-all active:scale-95">
+                <button
+                  onClick={async (e) => {
+                    e.stopPropagation();
+                    const url = `https://map.naver.com/v5/search/${encodeURIComponent(spot.name)}`;
+                    const shareData = { title: spot.name, text: spot.address || spot.name, url };
+                    try {
+                      if (typeof navigator !== 'undefined' && (navigator as any).share) {
+                        await (navigator as any).share(shareData);
+                        return;
+                      }
+                      await navigator.clipboard.writeText(`${spot.name}\n${spot.address ?? ''}\n${url}`);
+                      addToast('已複製景點資訊到剪貼簿', 'success');
+                    } catch {
+                      addToast('分享失敗，請稍後再試', 'error');
+                    }
+                  }}
+                  className="px-4 py-2.5 bg-white border border-milk-tea-200 text-milk-tea-500 rounded-2xl text-xs font-bold hover:bg-milk-tea-50 transition-all active:scale-95"
+                >
                   分享
                 </button>
               </div>

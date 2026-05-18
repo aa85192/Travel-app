@@ -50,6 +50,9 @@ interface TripState {
 
   // Move an unclassified todo onto a spot (preserves done state)
   linkUnclassifiedTodoToSpot: (todoId: string, dayNumber: number, spotId: string) => void;
+
+  // Duplicate a spot from one day to another
+  duplicateSpot: (spotId: string, fromDay: number, toDay: number) => void;
 }
 
 export const useTripStore = create<TripState>()(

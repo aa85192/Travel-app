@@ -53,8 +53,16 @@ export const WeatherStrip: React.FC<WeatherStripProps> = ({ weather, currentDate
     );
   }
 
-  // 找到 currentDate 的 index，前後各取 2 天
-  const currentIdx = weather.findIndex(w => w.date === currentDate);
+  // 找到 currentDate 的 index，前後各取 2 天。先 normalize 成 YYYY-MM-DD
+  // 以免 trip 那邊存的是 "2026-5-10" 而 forecast 是 "2026-05-10" 對不上。
+  const normalize = (d: string) => {
+    const parts = d.split('-');
+    if (parts.length !== 3) return d;
+    const [y, m, day] = parts;
+    return `${y.padStart(4, '0')}-${m.padStart(2, '0')}-${day.padStart(2, '0')}`;
+  };
+  const targetDate = normalize(currentDate);
+  const currentIdx = weather.findIndex((w) => normalize(w.date) === targetDate);
   if (currentIdx === -1) return null;
 
   const start = Math.max(0, currentIdx - 2);
@@ -64,7 +72,7 @@ export const WeatherStrip: React.FC<WeatherStripProps> = ({ weather, currentDate
   return (
     <div className="flex space-x-2 overflow-x-auto no-scrollbar pb-1">
       {visible.map((day, i) => {
-        const isCurrent = day.date === currentDate;
+        const isCurrent = normalize(day.date) === targetDate;
         const theme = weatherTheme(day.code);
         const label = relativeDateLabel(day.date, currentDate);
 

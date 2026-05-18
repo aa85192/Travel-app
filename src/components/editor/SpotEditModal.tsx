@@ -19,10 +19,17 @@ export const SpotEditModal: React.FC = () => {
   }, [activeModal, editingContext, trip]);
 
   const handleSave = () => {
-    if (!editingContext?.spotId || !editingContext?.dayNumber) return;
-    
-    if (!formData.name || !formData.lat || !formData.lng) {
-      addToast('請填寫必填欄位', 'error');
+    if (!editingContext?.spotId || !editingContext?.dayNumber) {
+      addToast('編輯狀態異常，請重開行程後再試', 'error');
+      return;
+    }
+
+    if (!formData.name?.trim()) {
+      addToast('請輸入景點名稱', 'error');
+      return;
+    }
+    if (!Number.isFinite(formData.lat) || !Number.isFinite(formData.lng)) {
+      addToast('請先選擇地點或輸入經緯度', 'error');
       return;
     }
 

@@ -36,7 +36,12 @@ export const CopySpotModal: React.FC = () => {
 
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center">
+      {/* Constrain to 100dvh so `items-end` doesn't park the modal behind
+          the iOS bottom toolbar / home indicator. */}
+      <div
+        className="fixed inset-x-0 top-0 z-50 flex items-end sm:items-center justify-center"
+        style={{ height: '100dvh' }}
+      >
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
@@ -72,8 +77,8 @@ export const CopySpotModal: React.FC = () => {
             </button>
           </div>
 
-          {/* Content */}
-          <div className="p-6 overflow-y-auto flex-1">
+          {/* Content — `min-h-0` lets the flex child shrink below content size so overflow-y-auto can scroll. */}
+          <div className="p-6 overflow-y-auto flex-1 min-h-0">
             <p className="text-sm font-bold text-milk-tea-900 mb-4">選擇要複製到的天數：</p>
             <div className="grid grid-cols-1 gap-3">
               {trip.days.map((day) => {

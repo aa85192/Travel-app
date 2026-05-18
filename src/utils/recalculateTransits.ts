@@ -61,6 +61,7 @@ export function estimateTransit(from: Spot, to: Spot): { [key in TransportMode]?
  * 當景點順序變動後，重算該日的所有 transits
  */
 export function recalculateDayTransits(day: DayPlan): Transit[] {
+  if (day.spots.length < 2) return [];
   const newTransits: Transit[] = [];
 
   for (let i = 0; i < day.spots.length - 1; i++) {

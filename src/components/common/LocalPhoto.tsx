@@ -18,13 +18,18 @@ export const LocalPhoto: React.FC<LocalPhotoProps> = ({ photoId, alt, className 
     let cancelled = false;
     setFailed(false);
     setUrl(null);
-    getPhotoUrl(photoId).then((u) => {
-      if (cancelled) return;
-      if (u) setUrl(u);
-      else setFailed(true);
-    }).catch(() => {
-      if (!cancelled) setFailed(true);
-    });
+    // `Promise.resolve` shields us from synchronous throws inside getPhotoUrl —
+    // those would otherwise become unhandled rejections (e.g. a non-string id).
+    Promise.resolve()
+      .then(() => getPhotoUrl(photoId))
+      .then((u) => {
+        if (cancelled) return;
+        if (u) setUrl(u);
+        else setFailed(true);
+      })
+      .catch(() => {
+        if (!cancelled) setFailed(true);
+      });
     return () => { cancelled = true; };
   }, [photoId]);
 

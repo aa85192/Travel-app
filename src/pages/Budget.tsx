@@ -5,6 +5,7 @@ import { Trip, Expense, Participant } from '../types';
 import { calculateSettlement } from '../utils/settlement';
 import { fetchKrwTwdRate, fetchExchangeRates, RateResult } from '../services/exchangeRateService';
 import { getOrCreateSyncCode } from '../services/syncService';
+import { useUIStore } from '../stores/uiStore';
 
 interface BudgetProps {
   trip: Trip;
@@ -17,6 +18,7 @@ const COLORS = ['#FFACBB', '#AAB6FB', '#99F2E6', '#FFFEE1', '#FFD4B8', '#C5B8FF'
 
 export const Budget: React.FC<BudgetProps> = ({ trip, onUpdateTrip }) => {
   const syncCode = getOrCreateSyncCode();
+  const addToast = useUIStore((s) => s.addToast);
   const [activeView, setActiveView] = useState<'expenses' | 'settlement' | 'participants'>('expenses');
   /* 共用 / 私人 篩選 */
   const [expenseScope, setExpenseScope] = useState<'shared' | 'personal'>('shared');
@@ -87,13 +89,32 @@ export const Budget: React.FC<BudgetProps> = ({ trip, onUpdateTrip }) => {
     if (krwTwd) setRateData(krwTwd);
     if (allRates) setRates(allRates);
     setLoadingRates(false);
+    if (!krwTwd && !allRates) {
+      addToast('匯率取得失敗，請檢查網路後再試', 'error');
+    } else if (krwTwd) {
+      addToast(`已更新匯率（${krwTwd.source === 'visa' ? 'Visa' : '市場'}）`, 'success');
+    }
   };
 
   const handleAddExpense = () => {
-    if (!newExpense.title || !newExpense.amount) return;
+    if (!newExpense.title?.trim() || !newExpense.amount || newExpense.amount <= 0) {
+      addToast('請輸入支出名稱與金額', 'error');
+      return;
+    }
+    const isShared = newExpense.isShared !== false;
+    if (isShared) {
+      if (!newExpense.payerId) {
+        addToast('請選擇付款人', 'error');
+        return;
+      }
+      if (!newExpense.splitWithIds || newExpense.splitWithIds.length === 0) {
+        addToast('共用費用至少需選一位旅伴分帳', 'error');
+        return;
+      }
+    }
     const expense: Expense = {
-      ...newExpense as Expense,
-      id: `e_${Date.now()}`
+      ...(newExpense as Expense),
+      id: `e_${Date.now()}`,
     };
     onUpdateTrip({
       ...trip,
@@ -107,15 +128,20 @@ export const Budget: React.FC<BudgetProps> = ({ trip, onUpdateTrip }) => {
       payerId: trip.participants[0]?.id || '',
       splitWithIds: trip.participants.map(p => p.id),
       date: new Date().toISOString().split('T')[0],
-      category: 'other'
+      category: 'other',
+      isShared: true,
     });
   };
 
   const handleAddParticipant = () => {
-    if (!newParticipant.name) return;
+    if (!newParticipant.name.trim()) {
+      addToast('請輸入旅伴名稱', 'error');
+      return;
+    }
     const participant: Participant = {
       ...newParticipant,
-      id: `p_${Date.now()}`
+      name: newParticipant.name.trim(),
+      id: `p_${Date.now()}`,
     };
     onUpdateTrip({
       ...trip,
@@ -123,17 +149,25 @@ export const Budget: React.FC<BudgetProps> = ({ trip, onUpdateTrip }) => {
     });
     setShowAddParticipant(false);
     setNewParticipant({ name: '', emoji: EMOJIS[0], color: COLORS[0] });
+    addToast('已新增旅伴', 'success');
   };
 
   const handleEditParticipant = () => {
     if (!editingParticipant) return;
+    if (!editingParticipant.name.trim()) {
+      addToast('旅伴名稱不能為空', 'error');
+      return;
+    }
     onUpdateTrip({
       ...trip,
       participants: trip.participants.map(p =>
-        p.id === editingParticipant.id ? { ...p, ...editingParticipant } : p
+        p.id === editingParticipant.id
+          ? { ...p, ...editingParticipant, name: editingParticipant.name.trim() }
+          : p
       )
     });
     setEditingParticipant(null);
+    addToast('已更新旅伴資訊', 'success');
   };
 
   const handleDeleteParticipant = (id: string) => {
@@ -477,13 +511,18 @@ export const Budget: React.FC<BudgetProps> = ({ trip, onUpdateTrip }) => {
       {/* Add Expense Modal */}
       <AnimatePresence>
         {showAddExpense && (
-          <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/40 backdrop-blur-sm">
+          // Constrain to 100dvh so `items-end` doesn't park the modal behind
+          // the iOS bottom toolbar / home indicator (which hides the save button).
+          <div
+            className="fixed inset-x-0 top-0 z-[60] flex items-end justify-center bg-black/40 backdrop-blur-sm"
+            style={{ height: '100dvh' }}
+          >
             <motion.div
               initial={{ y: '100%' }}
               animate={{ y: 0 }}
               exit={{ y: '100%' }}
               transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-              className="bg-white w-full max-w-md rounded-t-3xl p-6 overflow-y-auto max-h-dvh"
+              className="bg-white w-full max-w-md rounded-t-3xl p-6 overflow-y-auto max-h-full"
               style={{ paddingBottom: 'max(1.5rem, env(safe-area-inset-bottom))' }}
             >
               <div className="flex justify-between items-center mb-6">
