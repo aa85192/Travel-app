@@ -86,6 +86,7 @@ export const MapPage: React.FC<MapPageProps> = ({ onBack }) => {
       return;
     }
 
+    let cancelled = false;
     console.log('[MapPage] Loading Kakao Maps SDK...');
     const script = document.createElement('script');
     script.src = `https://dapi.kakao.com/v2/maps/sdk.js?appkey=${JS_KEY}&autoload=false`;
@@ -93,15 +94,20 @@ export const MapPage: React.FC<MapPageProps> = ({ onBack }) => {
     script.onload = () => {
       // autoload=false 需呼叫 load() callback 確保所有 class 就緒
       window.kakao.maps.load(() => {
+        if (cancelled) return;
         console.log('[MapPage] Kakao Maps SDK fully ready');
         setSdkReady(true);
       });
     };
     script.onerror = (e) => {
+      if (cancelled) return;
       console.error('[MapPage] Failed to load Kakao Maps SDK', e);
       setSdkError(true);
     };
     document.head.appendChild(script);
+    return () => {
+      cancelled = true;
+    };
   }, [JS_KEY]);
 
   // ── 初始化地圖 + 標記 ─────────────────────────────────────
@@ -140,9 +146,11 @@ export const MapPage: React.FC<MapPageProps> = ({ onBack }) => {
     if (!req || !sdkReady || IS_TRANSIT(mode)) return;
     if (!kakaoMap.current) return;
 
+    let cancelled = false;
     console.log('[MapPage] Fetching route for mode:', mode);
     setRouteLoading(true);
     fetchKakaoCarRoute(req.origin, req.destination).then((route) => {
+      if (cancelled) return;
       console.log('[MapPage] Route result:', route);
       setCarRoute(route);
       setRouteLoading(false);
@@ -176,6 +184,9 @@ export const MapPage: React.FC<MapPageProps> = ({ onBack }) => {
         polyline.setMap(map);
       }
     });
+    return () => {
+      cancelled = true;
+    };
   }, [sdkReady, req, mode]);
 
   // ── 輔助：畫虛線 ─────────────────────────────────────────

@@ -42,7 +42,23 @@ export async function savePhoto(file: File | Blob): Promise<string> {
   return id;
 }
 
+// Cap the URL cache so a long session viewing hundreds of photos can't
+// hold blob URLs in memory indefinitely. When the cache exceeds the limit
+// we evict the oldest entries (revoking blob URLs along the way).
+const MAX_URL_CACHE = 120;
 const urlCache = new Map<string, string>();
+
+function rememberUrl(id: string, url: string): void {
+  if (urlCache.has(id)) urlCache.delete(id); // re-insert at the end for LRU
+  urlCache.set(id, url);
+  while (urlCache.size > MAX_URL_CACHE) {
+    const oldestKey = urlCache.keys().next().value as string | undefined;
+    if (!oldestKey) break;
+    const oldestUrl = urlCache.get(oldestKey);
+    if (oldestUrl && oldestUrl.startsWith('blob:')) URL.revokeObjectURL(oldestUrl);
+    urlCache.delete(oldestKey);
+  }
+}
 
 /**
  * Resolve a photoId to a displayable URL.
@@ -51,19 +67,23 @@ const urlCache = new Map<string, string>();
  */
 export async function getPhotoUrl(id: string): Promise<string | null> {
   if (!id) return null;
-  if (urlCache.has(id)) return urlCache.get(id)!;
+  const cached = urlCache.get(id);
+  if (cached) {
+    rememberUrl(id, cached); // bump LRU position
+    return cached;
+  }
   try {
     const blob = await get<Blob>(id, photoStore);
     if (blob) {
       const url = URL.createObjectURL(blob);
-      urlCache.set(id, url);
+      rememberUrl(id, url);
       return url;
     }
   } catch (e) {
     console.warn('[photoStore] IndexedDB read failed, falling back to remote:', e);
   }
   const url = `${WORKER_URL}/photo/${encodeURIComponent(id)}`;
-  urlCache.set(id, url);
+  rememberUrl(id, url);
   return url;
 }
 
@@ -74,13 +94,28 @@ export function evictPhotoUrl(id: string): void {
   urlCache.delete(id);
 }
 
+/**
+ * Remove a photo from the *local* cache (in-memory URL + IndexedDB blob).
+ *
+ * The remote Drive copy is intentionally left in place: when the user removes
+ * a photo from the gallery editor and then cancels the modal without saving,
+ * we still want the photo recoverable on next load. Orphan remote files are
+ * cleaned up via `pruneRemotePhotos` once the trip is actually saved.
+ */
 export async function deletePhoto(id: string): Promise<void> {
-  const cached = urlCache.get(id);
-  if (cached && cached.startsWith('blob:')) URL.revokeObjectURL(cached);
-  urlCache.delete(id);
-  await del(id, photoStore);
-  fetch(`${WORKER_URL}/photo/${encodeURIComponent(id)}`, { method: 'DELETE' })
-    .catch((e) => console.warn('[photoStore] remote delete failed:', e));
+  evictPhotoUrl(id);
+  try {
+    await del(id, photoStore);
+  } catch (e) {
+    console.warn('[photoStore] IDB delete failed:', e);
+  }
+}
+
+/** Best-effort remote delete. Call after a trip save once we know the photo is gone for good. */
+export function pruneRemotePhoto(id: string): void {
+  fetch(`${WORKER_URL}/photo/${encodeURIComponent(id)}`, { method: 'DELETE' }).catch((e) =>
+    console.warn('[photoStore] remote delete failed:', e),
+  );
 }
 
 /** GC stale local cache entries. Drive remains source of truth. */
@@ -90,9 +125,7 @@ export async function pruneOrphanPhotos(referencedIds: Set<string>): Promise<num
   for (const k of all) {
     const id = String(k);
     if (!referencedIds.has(id)) {
-      const cached = urlCache.get(id);
-      if (cached && cached.startsWith('blob:')) URL.revokeObjectURL(cached);
-      urlCache.delete(id);
+      evictPhotoUrl(id);
       await del(id, photoStore);
       removed++;
     }

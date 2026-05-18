@@ -190,11 +190,23 @@ export const SpotCard: React.FC<SpotCardProps> = ({ spot, dayNumber, index, dayD
 
   useEffect(() => {
     if (!dayDate) return;
+    let cancelled = false;
     setWeatherLoaded(false);
-    fetchSpotWeather(spot.lat, spot.lng, dayDate).then(w => {
-      setDayWeather(w);
-      setWeatherLoaded(true);
-    });
+    fetchSpotWeather(spot.lat, spot.lng, dayDate)
+      .then((w) => {
+        if (cancelled) return;
+        setDayWeather(w);
+        setWeatherLoaded(true);
+      })
+      .catch((e) => {
+        if (cancelled) return;
+        console.warn('[SpotCard] weather fetch failed:', e);
+        setDayWeather(null);
+        setWeatherLoaded(true);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [spot.lat, spot.lng, dayDate]);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const { openModal, addToast } = useUIStore();

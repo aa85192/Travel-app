@@ -122,7 +122,7 @@ export const TransitCard: React.FC<TransitCardProps> = ({
     return () => { cancelled = true; };
   }, [originCoords.lat, originCoords.lng, destinationCoords.lat, destinationCoords.lng]);
 
-  const getEstimate = (mode: TransportMode): { duration: number; distance: number; isReal: boolean } | null => {
+  const getEstimate = (mode: TransportMode): LiveEstimate | null => {
     if (liveData[mode]) return liveData[mode]!;
     const stored = transit.estimates[mode];
     if (!stored) return null;
