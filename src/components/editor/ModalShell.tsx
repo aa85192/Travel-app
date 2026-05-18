@@ -40,7 +40,14 @@ export const ModalShell: React.FC<ModalShellProps> = ({
   return (
     <AnimatePresence>
       {isOpen && (
-        <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center sm:p-4">
+        // `inset-0` covers the layout viewport, but on iOS Safari the bottom
+        // of the layout viewport can sit behind the home-indicator/tool-bar.
+        // Constrain the flex container to the *visual* viewport (100dvh) so
+        // `items-end` parks the modal where the user can actually see it.
+        <div
+          className="fixed inset-x-0 top-0 z-[60] flex items-end sm:items-center justify-center sm:p-4"
+          style={{ height: '100dvh' }}
+        >
           {/* Backdrop */}
           <motion.div
             initial={{ opacity: 0 }}
@@ -71,8 +78,11 @@ export const ModalShell: React.FC<ModalShellProps> = ({
               </button>
             </div>
 
-            {/* Body */}
-            <div className="flex-1 overflow-y-auto p-6 custom-scrollbar">
+            {/* Body — `min-h-0` is required so the flex child can shrink below
+                its content size, otherwise the body grows to fit its children
+                (pushing the footer off-screen) and `overflow-y-auto` never
+                kicks in. */}
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-6 custom-scrollbar" style={{ WebkitOverflowScrolling: 'touch' }}>
               {children}
             </div>
 
