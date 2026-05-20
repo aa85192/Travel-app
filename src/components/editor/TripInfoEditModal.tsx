@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { ModalShell } from './ModalShell';
-import { CoverCropper } from './CoverCropper';
+import { CoverCropper, CoverCropperHandle } from './CoverCropper';
 import { useTripStore } from '../../stores/tripStore';
 import { useUIStore } from '../../stores/uiStore';
 import { Calendar, MapPin, Upload, Link as LinkIcon } from 'lucide-react';
@@ -26,7 +26,11 @@ export const TripInfoEditModal: React.FC = () => {
   const [isUploading, setIsUploading] = useState(false);
   const [showUrlInput, setShowUrlInput] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const cropperRef = useRef<CoverCropperHandle>(null);
 
+  // Only re-seed form fields when the modal *opens*. Depending on `trip`
+  // here used to overwrite the user's freshly-uploaded coverImage / typed
+  // title whenever any unrelated trip mutation pushed a new reference.
   useEffect(() => {
     if (activeModal === 'trip-info') {
       setTitle(trip.title);
@@ -38,15 +42,24 @@ export const TripInfoEditModal: React.FC = () => {
       setCropSrc(null);
       setShowUrlInput(false);
     }
-  }, [activeModal, trip]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeModal]);
 
   const handleSave = () => {
-    if (!title || !startDate || !endDate) {
+    if (!title.trim() || !startDate || !endDate) {
       addToast('請填寫必填欄位', 'error');
       return;
     }
     const start = new Date(startDate);
     const end = new Date(endDate);
+    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
+      addToast('日期格式無效', 'error');
+      return;
+    }
+    if (end < start) {
+      addToast('結束日期不能早於開始日期', 'error');
+      return;
+    }
     const diffDays = Math.ceil(Math.abs(end.getTime() - start.getTime()) / 86400000) + 1;
     if (diffDays < trip.days.length) {
       setShowConfirm(true);
@@ -56,7 +69,7 @@ export const TripInfoEditModal: React.FC = () => {
   };
 
   const performUpdate = () => {
-    updateTripInfo({ title, destination, coverImage, startDate, endDate });
+    updateTripInfo({ title: title.trim(), destination: destination.trim(), coverImage, startDate, endDate });
     addToast('行程資訊已更新', 'success');
     closeModal();
   };
@@ -93,6 +106,19 @@ export const TripInfoEditModal: React.FC = () => {
     }
   };
 
+  // Day-count for the shorten-range confirm dialog. Guarded against NaN
+  // so an invalid date doesn't render "刪除最後 NaN 天的行程".
+  const daysToDelete = (() => {
+    const s = new Date(startDate);
+    const e = new Date(endDate);
+    if (Number.isNaN(s.getTime()) || Number.isNaN(e.getTime())) return 0;
+    const newLen = Math.ceil(Math.abs(e.getTime() - s.getTime()) / 86400000) + 1;
+    return Math.max(0, trip.days.length - newLen);
+  })();
+
+  // Footer is driven by the current step so the crop-confirm buttons live
+  // in the sticky footer (always visible) instead of inside the cropper
+  // body (where the touch-action: none preview blocked scroll to reach them).
   const footer = step === 'form' ? (
     <div className="flex space-x-3">
       <button onClick={closeModal}
@@ -104,16 +130,30 @@ export const TripInfoEditModal: React.FC = () => {
         💾 儲存
       </button>
     </div>
-  ) : null;
+  ) : (
+    <div className="flex space-x-3">
+      <button onClick={() => { setStep('form'); setCropSrc(null); }}
+        className="flex-1 py-3 bg-white border border-milk-tea-200 text-milk-tea-500 rounded-2xl font-bold hover:bg-milk-tea-100 transition-colors">
+        取消
+      </button>
+      <button
+        onClick={() => {
+          if (!cropperRef.current?.isReady()) {
+            addToast('圖片載入中，請稍候', 'warning');
+            return;
+          }
+          cropperRef.current.confirm();
+        }}
+        className="flex-1 py-3 bg-milk-tea-500 text-white rounded-2xl font-bold shadow-lg shadow-milk-tea-200 hover:bg-milk-tea-600 transition-all active:scale-95">
+        ✂️ 確認裁切
+      </button>
+    </div>
+  );
 
   return (
     <ModalShell isOpen={activeModal === 'trip-info'} onClose={closeModal} title="編輯行程資訊" footer={footer}>
       {step === 'crop' && cropSrc ? (
-        <CoverCropper
-          src={cropSrc}
-          onConfirm={handleCropConfirm}
-          onCancel={() => { setStep('form'); setCropSrc(null); }}
-        />
+        <CoverCropper ref={cropperRef} src={cropSrc} onConfirm={handleCropConfirm} />
       ) : (
         <div className="space-y-6">
           {/* Title */}
@@ -208,7 +248,7 @@ export const TripInfoEditModal: React.FC = () => {
         onClose={() => setShowConfirm(false)}
         onConfirm={performUpdate}
         title="確定要縮短日期範圍嗎？"
-        message={`⚠️ 縮短日期範圍將會刪除最後 ${trip.days.length - (Math.ceil(Math.abs(new Date(endDate).getTime() - new Date(startDate).getTime()) / 86400000) + 1)} 天的行程，此動作無法復原。`}
+        message={`⚠️ 縮短日期範圍將會刪除最後 ${daysToDelete} 天的行程，此動作無法復原。`}
         variant="danger"
       />
     </ModalShell>

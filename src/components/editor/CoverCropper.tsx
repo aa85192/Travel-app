@@ -1,17 +1,28 @@
-import React, { useRef, useState, useCallback } from 'react';
+import React, { useRef, useState, useCallback, forwardRef, useImperativeHandle } from 'react';
 import { ZoomIn, ZoomOut } from 'lucide-react';
 
 interface Props {
   src: string;
   onConfirm: (blob: Blob) => void;
-  onCancel: () => void;
+}
+
+export interface CoverCropperHandle {
+  /** Trigger the same canvas-export the inline button used to. */
+  confirm: () => void;
+  /** True once the image has loaded enough to safely call `confirm()`. */
+  isReady: () => boolean;
 }
 
 // Output size: 7:4 aspect (matches h-64 cover at max-w-md)
 const OUT_W = 1120;
 const OUT_H = 640;
 
-export const CoverCropper: React.FC<Props> = ({ src, onConfirm, onCancel }) => {
+// The confirm/cancel buttons used to live inside this component, but the
+// preview's `touch-action: none` meant a small-screen user couldn't scroll
+// past the preview to reach them — they got stuck in the crop step. The
+// buttons now live in the parent modal's sticky footer, and the parent
+// drives this component via the imperative handle below.
+export const CoverCropper = forwardRef<CoverCropperHandle, Props>(({ src, onConfirm }, ref) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const imgRef = useRef<HTMLImageElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -70,7 +81,7 @@ export const CoverCropper: React.FC<Props> = ({ src, onConfirm, onCancel }) => {
   const sliderVal = minScale ? Math.round((scale / minScale) * 100) : 100;
 
   // ── export ───────────────────────────────────────────────────────────────
-  const handleConfirm = () => {
+  const doConfirm = () => {
     const canvas = canvasRef.current;
     const img = imgRef.current;
     if (!canvas || !img || !nat.w) return;
@@ -84,6 +95,11 @@ export const CoverCropper: React.FC<Props> = ({ src, onConfirm, onCancel }) => {
     ctx.drawImage(img, srcX, srcY, srcW, srcH, 0, 0, OUT_W, OUT_H);
     canvas.toBlob((blob) => { if (blob) onConfirm(blob); }, 'image/webp', 0.88);
   };
+
+  useImperativeHandle(ref, () => ({
+    confirm: doConfirm,
+    isReady: () => Boolean(nat.w && nat.h),
+  }), [nat.w, nat.h, pos.x, pos.y, scale, csize.w, csize.h]);
 
   return (
     <div className="space-y-3">
@@ -133,19 +149,9 @@ export const CoverCropper: React.FC<Props> = ({ src, onConfirm, onCancel }) => {
         </button>
       </div>
 
-      {/* Buttons */}
-      <div className="flex gap-2">
-        <button onClick={onCancel}
-          className="flex-1 py-2.5 border border-milk-tea-200 text-milk-tea-500 rounded-xl text-sm font-bold hover:bg-milk-tea-50">
-          取消
-        </button>
-        <button onClick={handleConfirm}
-          className="flex-1 py-2.5 bg-milk-tea-500 text-white rounded-xl text-sm font-bold shadow-sm active:scale-95">
-          ✂️ 確認裁切
-        </button>
-      </div>
-
       <canvas ref={canvasRef} className="hidden" />
     </div>
   );
-};
+});
+
+CoverCropper.displayName = 'CoverCropper';
