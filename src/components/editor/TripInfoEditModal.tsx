@@ -85,6 +85,11 @@ export const TripInfoEditModal: React.FC = () => {
         setStep('crop');
       }
     };
+    // Without onerror a failed read (unsupported format, file gone) leaves
+    // the modal stuck in form view with no upload feedback.
+    reader.onerror = () => {
+      addToast('讀取檔案失敗，請改選其他照片', 'error');
+    };
     reader.readAsDataURL(file);
     e.target.value = '';
   };

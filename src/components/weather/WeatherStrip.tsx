@@ -101,7 +101,7 @@ export const WeatherStrip: React.FC<WeatherStripProps> = ({ weather, currentDate
 
             {/* 相對日期 */}
             <span className={`text-[9px] font-bold mb-1 ${isCurrent ? 'text-milk-tea-600' : 'text-milk-tea-300'}`}>
-              {isCurrent ? label : label}
+              {label}
             </span>
 
             {/* 天氣 emoji */}

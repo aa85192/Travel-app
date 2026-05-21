@@ -3,6 +3,8 @@
  * 預設座標：首爾市中心
  */
 
+import { abortAfter } from '../utils/abortAfter';
+
 const SEOUL = { lat: 37.5665, lng: 126.9780 };
 
 export interface DayWeather {
@@ -48,7 +50,7 @@ export async function fetchWeatherRange(
     url.searchParams.set('start_date', from);
     url.searchParams.set('end_date',   to);
 
-    const res = await fetch(url.toString(), { signal: AbortSignal.timeout(6000) });
+    const res = await fetch(url.toString(), { signal: abortAfter(6000) });
     if (!res.ok) return [];
 
     const data = await res.json();

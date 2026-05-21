@@ -7,6 +7,16 @@ import type { PlaceResult } from './placeSearchService';
 
 const WORKER_URL = 'https://visa-rate.aa85192.workers.dev';
 
+// `AbortSignal.timeout` is ES2024 and missing on older Safari (<16.4).
+function abortAfter(ms: number): AbortSignal {
+  if (typeof AbortSignal !== 'undefined' && typeof (AbortSignal as any).timeout === 'function') {
+    return (AbortSignal as any).timeout(ms);
+  }
+  const ctl = new AbortController();
+  setTimeout(() => ctl.abort(), ms);
+  return ctl.signal;
+}
+
 interface KakaoDocument {
   id?: string;
   place_name?: string;
@@ -21,7 +31,7 @@ export async function searchKakaoPlaces(query: string): Promise<PlaceResult[]> {
   if (!query.trim()) return [];
   const res = await fetch(
     `${WORKER_URL}/kakao/search?query=${encodeURIComponent(query)}`,
-    { signal: AbortSignal.timeout(8000) },
+    { signal: abortAfter(8000) },
   );
   if (!res.ok) {
     console.warn('[Kakao] HTTP', res.status);

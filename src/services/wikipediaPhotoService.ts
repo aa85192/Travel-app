@@ -4,6 +4,8 @@
 
 // ── Naver Image Search ───────────────────────────────────────────────────────
 
+import { abortAfter } from '../utils/abortAfter';
+
 const NAVER_CLIENT_ID     = (import.meta.env.VITE_NAVER_CLIENT_ID     as string | undefined) ?? '';
 const NAVER_CLIENT_SECRET = (import.meta.env.VITE_NAVER_CLIENT_SECRET as string | undefined) ?? '';
 
@@ -18,7 +20,7 @@ async function fetchNaverPhoto(query: string): Promise<string | null> {
         'X-Naver-Client-Id':     NAVER_CLIENT_ID,
         'X-Naver-Client-Secret': NAVER_CLIENT_SECRET,
       },
-      signal: AbortSignal.timeout(6000),
+      signal: abortAfter(6000),
     });
     if (!res.ok) return null;
     const data = await res.json();

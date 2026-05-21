@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   ChevronLeft, Cloud, CloudDownload, Map as MapIcon, List,
@@ -295,9 +296,10 @@ export const TripOverview: React.FC<TripOverviewProps> = ({ onBack }) => {
         )}
       </div>
 
-      {/* Map View Placeholder */}
-      {viewMode === 'map' && !reorderMode && (
-        <div className="fixed inset-0 z-40 bg-white pt-20">
+      {/* Map View Placeholder — portaled to <body> so it escapes the per-tab
+          motion.div stacking context (otherwise BottomNav paints on top). */}
+      {viewMode === 'map' && !reorderMode && createPortal(
+        <div className="fixed inset-0 z-[60] bg-white pt-20">
           <div className="h-full w-full bg-milk-tea-100 flex flex-col items-center justify-center p-10 text-center">
             <MapIcon className="w-16 h-16 text-milk-tea-300 mb-4" />
             <h3 className="text-lg font-bold text-milk-tea-800">Naver Map 載入中...</h3>
@@ -309,15 +311,16 @@ export const TripOverview: React.FC<TripOverviewProps> = ({ onBack }) => {
               返回列表視圖
             </button>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
 
-      {/* ── 雲端同步面板 ── */}
+      {/* ── 雲端同步面板 ── (portaled, same reason as above) */}
       <AnimatePresence>
-        {showSyncPanel && (
+        {showSyncPanel && createPortal(
           <>
             <div
-              className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm"
+              className="fixed inset-0 z-[60] bg-black/40 backdrop-blur-sm"
               onClick={() => setShowSyncPanel(false)}
             />
             <motion.div
@@ -325,7 +328,8 @@ export const TripOverview: React.FC<TripOverviewProps> = ({ onBack }) => {
               animate={{ y: 0 }}
               exit={{ y: '100%' }}
               transition={{ type: 'spring', damping: 28, stiffness: 300 }}
-              className="fixed bottom-0 left-0 right-0 z-50 max-w-md mx-auto bg-white rounded-t-3xl p-6 pb-10 shadow-2xl"
+              className="fixed bottom-0 left-0 right-0 z-[60] max-w-md mx-auto bg-white rounded-t-3xl p-6 pb-10 shadow-2xl"
+              style={{ paddingBottom: 'max(2.5rem, env(safe-area-inset-bottom))' }}
             >
               <div className="w-10 h-1 bg-milk-tea-200 rounded-full mx-auto mb-6" />
               <h2 className="text-xl font-black text-milk-tea-900 mb-1 flex items-center">
@@ -397,7 +401,8 @@ export const TripOverview: React.FC<TripOverviewProps> = ({ onBack }) => {
                 )}
               </div>
             </motion.div>
-          </>
+          </>,
+          document.body,
         )}
       </AnimatePresence>
 

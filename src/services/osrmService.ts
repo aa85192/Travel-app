@@ -6,6 +6,8 @@
  * - 不支援公車/地鐵（需韓國官方 API），這兩項繼續用估算
  */
 
+import { abortAfter } from '../utils/abortAfter';
+
 const OSRM_BASE = 'https://router.project-osrm.org/route/v1';
 
 export interface OSRMResult {
@@ -23,7 +25,7 @@ async function fetchOSRM(
       `${OSRM_BASE}/${profile}/${fromLng},${fromLat};${toLng},${toLat}` +
       `?overview=false&steps=false`;
 
-    const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
+    const res = await fetch(url, { signal: abortAfter(5000) });
     if (!res.ok) return null;
 
     const data = await res.json();

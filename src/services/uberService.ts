@@ -7,6 +7,8 @@
  *   UBER_CLIENT_SECRET ← Uber Developer Dashboard 的 Client Secret
  */
 
+import { abortAfter } from '../utils/abortAfter';
+
 const WORKER_URL = 'https://visa-rate.aa85192.workers.dev';
 
 export interface UberProduct {
@@ -41,7 +43,7 @@ export async function fetchUberEstimate(
       `?startLat=${startLat}&startLng=${startLng}` +
       `&endLat=${endLat}&endLng=${endLng}`;
 
-    const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
+    const res = await fetch(url, { signal: abortAfter(8000) });
     if (!res.ok) return null;
 
     return await res.json() as UberEstimate;

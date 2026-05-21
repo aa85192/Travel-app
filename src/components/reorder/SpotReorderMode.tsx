@@ -41,11 +41,12 @@ const DayDroppable: React.FC<{ day: DayPlan }> = ({ day }) => {
         items={day.spots.map((s) => s.id)}
         strategy={verticalListSortingStrategy}
       >
-        {day.spots.map((spot) => (
+        {day.spots.map((spot, idx) => (
           <SortableSpotCard
             key={spot.id}
             spot={spot}
             dayNumber={day.dayNumber}
+            index={idx}
           />
         ))}
         {day.spots.length === 0 && (
@@ -176,11 +177,22 @@ export const SpotReorderMode: React.FC = () => {
           }),
         }}
       >
-        {activeSpot ? (
-          <div className="scale-105 rotate-2 shadow-2xl opacity-90 pointer-events-none">
-            <SpotCard spot={activeSpot} dayNumber={activeDayNumber || 1} />
-          </div>
-        ) : null}
+        {activeSpot ? (() => {
+          // Without these props SpotCard renders NaN in the badge (index+1)
+          // and picks an undefined badge color.
+          const dayObj = trip.days.find((d) => d.dayNumber === activeDayNumber);
+          const idx = dayObj?.spots.findIndex((s) => s.id === activeSpot.id) ?? 0;
+          return (
+            <div className="scale-105 rotate-2 shadow-2xl opacity-90 pointer-events-none">
+              <SpotCard
+                spot={activeSpot}
+                dayNumber={activeDayNumber || 1}
+                index={idx >= 0 ? idx : 0}
+                dayDate={dayObj?.date}
+              />
+            </div>
+          );
+        })() : null}
       </DragOverlay>
     </DndContext>
   );
