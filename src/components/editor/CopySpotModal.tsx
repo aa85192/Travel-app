@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { X, Calendar, Check, Copy } from 'lucide-react';
 import { useUIStore } from '../../stores/uiStore';
@@ -9,7 +10,14 @@ export const CopySpotModal: React.FC = () => {
   const { trip, duplicateSpot } = useTripStore();
   const [selectedDays, setSelectedDays] = useState<number[]>([]);
 
+  // Reset selection whenever the modal opens — otherwise re-opening for a
+  // different spot keeps the previous day-checkboxes ticked.
+  useEffect(() => {
+    if (activeModal === 'spot-copy') setSelectedDays([]);
+  }, [activeModal]);
+
   if (activeModal !== 'spot-copy' || !editingContext) return null;
+  if (typeof document === 'undefined') return null;
 
   const { spotId, dayNumber: sourceDay } = editingContext;
   const spot = trip.days.find(d => d.dayNumber === sourceDay)?.spots.find(s => s.id === spotId);
@@ -34,12 +42,12 @@ export const CopySpotModal: React.FC = () => {
     closeModal();
   };
 
-  return (
+  // Portal to <body> to escape the per-tab motion.div's stacking context,
+  // otherwise BottomNav paints over the modal's footer.
+  return createPortal(
     <AnimatePresence>
-      {/* Constrain to 100dvh so `items-end` doesn't park the modal behind
-          the iOS bottom toolbar / home indicator. */}
       <div
-        className="fixed inset-x-0 top-0 z-50 flex items-end sm:items-center justify-center"
+        className="fixed inset-x-0 top-0 z-[60] flex items-end sm:items-center justify-center"
         style={{ height: '100dvh' }}
       >
         <motion.div
@@ -141,6 +149,7 @@ export const CopySpotModal: React.FC = () => {
           </div>
         </motion.div>
       </div>
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body,
   );
 };

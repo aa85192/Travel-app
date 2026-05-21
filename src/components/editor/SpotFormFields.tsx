@@ -40,7 +40,10 @@ export const SpotFormFields: React.FC<SpotFormFieldsProps> = ({ formData, setFor
     loadRates();
   }, []);
 
-  const twdAmount = rates && formData.cost ? (formData.cost * rates.TWD).toFixed(0) : null;
+  const twdAmount =
+    rates && typeof rates.TWD === 'number' && Number.isFinite(rates.TWD) && formData.cost
+      ? (formData.cost * rates.TWD).toFixed(0)
+      : null;
 
   const categories: { value: SpotCategory; label: string; emoji: string }[] = [
     { value: 'attraction', label: '景點', emoji: '🏛️' },
@@ -79,6 +82,7 @@ export const SpotFormFields: React.FC<SpotFormFieldsProps> = ({ formData, setFor
 
   const handleSearch = async () => {
     if (!searchQuery.trim()) return;
+    if (isSearching || isGeminiSearching) return; // dedupe rapid clicks
     setIsSearching(true);
     setSearchResults([]);
     setGeminiResults([]);
@@ -124,6 +128,7 @@ export const SpotFormFields: React.FC<SpotFormFieldsProps> = ({ formData, setFor
 
   const handleGeminiSearch = async () => {
     if (!searchQuery.trim()) return;
+    if (isSearching || isGeminiSearching) return; // dedupe rapid clicks
     setIsGeminiSearching(true);
     setGeminiResults([]);
     setSearchResults([]);

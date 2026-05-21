@@ -4,20 +4,10 @@
  * Worker URL: https://visa-rate.aa85192.workers.dev
  */
 
+import { abortAfter } from '../utils/abortAfter';
+
 const WORKER_URL = 'https://visa-rate.aa85192.workers.dev';
 const CODE_KEY = 'travel-sync-code';
-
-// `AbortSignal.timeout` is ES2024 and missing on older Safari/Chrome that
-// users still hit from "Add to Home Screen" PWAs. Fall back to a manual
-// AbortController so a stale device doesn't get a TypeError on sync.
-function abortAfter(ms: number): AbortSignal {
-  if (typeof AbortSignal !== 'undefined' && typeof (AbortSignal as any).timeout === 'function') {
-    return (AbortSignal as any).timeout(ms);
-  }
-  const ctl = new AbortController();
-  setTimeout(() => ctl.abort(), ms);
-  return ctl.signal;
-}
 
 /** 產生 6 碼大寫英數代碼（排除易混淆字元） */
 export function generateSyncCode(): string {

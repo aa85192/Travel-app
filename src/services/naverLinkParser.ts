@@ -70,7 +70,9 @@ function parseFullUrl(url: string) {
     return { error: 'NO_COORDINATES' };
   }
   if (!isInKorea(result.lat, result.lng)) {
-    console.warn('[naverLinkParser] parsed coords outside Korea bounds:', result.lat, result.lng, 'from', url);
+    // Log only coordinates, not the URL — Naver share links can encode the
+    // user's home/work address and shouldn't leak into analytics pipes.
+    console.warn('[naverLinkParser] coords outside Korea bounds:', result.lat, result.lng);
     return { error: 'COORDINATES_OUT_OF_BOUNDS' };
   }
   return result;

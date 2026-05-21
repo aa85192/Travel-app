@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { Download, Share2, X, Loader2 } from 'lucide-react';
 import { domToPng } from 'modern-screenshot';
@@ -72,7 +73,11 @@ export const StoryCardExporter: React.FC<StoryCardExporterProps> = ({ isOpen, on
     }
   };
 
-  return (
+  if (typeof document === 'undefined') return null;
+
+  // Portal to <body> so the per-tab motion.div doesn't trap this dialog
+  // and let BottomNav paint over its buttons.
+  return createPortal(
     <AnimatePresence>
       {isOpen && (
         <div className="fixed inset-0 z-[80] flex items-end sm:items-center justify-center">
@@ -153,6 +158,7 @@ export const StoryCardExporter: React.FC<StoryCardExporterProps> = ({ isOpen, on
           </motion.div>
         </div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body,
   );
 };

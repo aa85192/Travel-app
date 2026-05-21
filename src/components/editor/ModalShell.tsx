@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { X } from 'lucide-react';
 
@@ -37,13 +38,18 @@ export const ModalShell: React.FC<ModalShellProps> = ({
     return () => window.removeEventListener('keydown', handleEsc);
   }, [onClose]);
 
-  return (
+  if (typeof document === 'undefined') return null;
+
+  // Portal to <body> so the modal escapes the per-tab <motion.div>'s
+  // transform — without this the modal's `position: fixed` is contained by
+  // that ancestor and the BottomNav paints on top of the modal's footer.
+  return createPortal(
     <AnimatePresence>
       {isOpen && (
-        // `inset-0` covers the layout viewport, but on iOS Safari the bottom
-        // of the layout viewport can sit behind the home-indicator/tool-bar.
-        // Constrain the flex container to the *visual* viewport (100dvh) so
-        // `items-end` parks the modal where the user can actually see it.
+        // Constrain to 100dvh (with 100vh fallback baked in via inline style
+        // cascade is not possible — we accept that pre-Safari-15.4 falls
+        // back to layout viewport, which is still better than items-end on
+        // an unbounded container).
         <div
           className="fixed inset-x-0 top-0 z-[60] flex items-end sm:items-center justify-center sm:p-4"
           style={{ height: '100dvh' }}
@@ -72,6 +78,7 @@ export const ModalShell: React.FC<ModalShellProps> = ({
               </h3>
               <button
                 onClick={onClose}
+                aria-label="關閉"
                 className="p-2 rounded-full hover:bg-milk-tea-100 text-milk-tea-500 transition-colors"
               >
                 <X size={20} />
@@ -82,14 +89,17 @@ export const ModalShell: React.FC<ModalShellProps> = ({
                 its content size, otherwise the body grows to fit its children
                 (pushing the footer off-screen) and `overflow-y-auto` never
                 kicks in. */}
-            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-6 custom-scrollbar" style={{ WebkitOverflowScrolling: 'touch' }}>
+            <div
+              className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-6"
+              style={{ WebkitOverflowScrolling: 'touch' }}
+            >
               {children}
             </div>
 
             {/* Footer */}
             {footer && (
               <div
-                className="px-6 pt-4 border-t border-milk-tea-200 bg-white/50 backdrop-blur-md sticky bottom-0 z-10"
+                className="px-6 pt-4 border-t border-milk-tea-200 bg-white/50 backdrop-blur-md"
                 style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}
               >
                 {footer}
@@ -98,6 +108,7 @@ export const ModalShell: React.FC<ModalShellProps> = ({
           </motion.div>
         </div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body,
   );
 };

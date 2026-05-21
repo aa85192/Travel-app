@@ -5,6 +5,8 @@
  * 失敗時 fallback 至 open.er-api.com
  */
 
+import { abortAfter } from '../utils/abortAfter';
+
 const WORKER_URL = 'https://visa-rate.aa85192.workers.dev';
 
 export interface RateResult {
@@ -20,7 +22,7 @@ export interface RateResult {
 async function fetchVisaRate(): Promise<number | null> {
   try {
     const res = await fetch(`${WORKER_URL}?from=TWD&to=KRW`, {
-      signal: AbortSignal.timeout(6000),
+      signal: abortAfter(6000),
     });
     if (!res.ok) return null;
     const data = await res.json();
@@ -38,7 +40,7 @@ async function fetchVisaRate(): Promise<number | null> {
 async function fetchMarketRate(): Promise<number | null> {
   try {
     const res = await fetch('https://open.er-api.com/v6/latest/TWD', {
-      signal: AbortSignal.timeout(5000),
+      signal: abortAfter(5000),
     });
     if (!res.ok) return null;
     const data = await res.json();
@@ -103,7 +105,7 @@ export async function fetchVisaRateFor(
   try {
     const res = await fetch(
       `${WORKER_URL}?from=TWD&to=${encodeURIComponent(toCurr.toUpperCase())}`,
-      { signal: AbortSignal.timeout(8000) },
+      { signal: abortAfter(8000) },
     );
     if (!res.ok) return null;
     const data = await res.json();

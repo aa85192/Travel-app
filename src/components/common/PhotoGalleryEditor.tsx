@@ -27,21 +27,31 @@ export const PhotoGalleryEditor: React.FC<PhotoGalleryEditorProps> = ({
       return;
     }
     setUploading(true);
-    try {
-      const picked = Array.from(files).slice(0, slots);
-      const ids: string[] = [];
-      for (const f of picked) {
+    // Upload each file independently — if one fails we still commit the
+    // successful ones rather than dropping the whole batch. Previously a
+    // single bad file silently lost everything that was queued after it.
+    const picked = Array.from(files).slice(0, slots);
+    const ids: string[] = [];
+    let failed = 0;
+    for (const f of picked) {
+      try {
         const id = await savePhoto(f);
         ids.push(id);
+      } catch (e) {
+        console.error('[photo upload]', f.name, e);
+        failed++;
       }
-      onChange([...photoIds, ...ids]);
+    }
+    if (ids.length > 0) onChange([...photoIds, ...ids]);
+    setUploading(false);
+    if (inputRef.current) inputRef.current.value = '';
+
+    if (ids.length > 0 && failed === 0) {
       addToast(`✅ 已加入 ${ids.length} 張照片`, 'success');
-    } catch (e) {
-      console.error('[photo upload]', e);
+    } else if (ids.length > 0 && failed > 0) {
+      addToast(`已加入 ${ids.length} 張，${failed} 張失敗`, 'warning');
+    } else {
       addToast('照片儲存失敗', 'error');
-    } finally {
-      setUploading(false);
-      if (inputRef.current) inputRef.current.value = '';
     }
   };
 

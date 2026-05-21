@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { Plus, Wallet, ArrowRight, UserPlus, Trash2, RefreshCw, ArrowLeftRight, Loader2, Pencil, Cloud, Lock } from 'lucide-react';
 import { Trip, Expense, Participant } from '../types';
@@ -171,9 +172,21 @@ export const Budget: React.FC<BudgetProps> = ({ trip, onUpdateTrip }) => {
   };
 
   const handleDeleteParticipant = (id: string) => {
+    // Cascade-clean expenses so we don't leak references to a deleted id —
+    // otherwise calculateBalances reads balances[undefined] and the entire
+    // settlement turns into NaN.
+    const orphanedExpenses = trip.expenses
+      .map((e) => {
+        if (e.payerId === id) return null; // drop expenses the deleted person paid for
+        const filtered = (e.splitWithIds ?? []).filter((x) => x !== id);
+        return { ...e, splitWithIds: filtered };
+      })
+      .filter((e): e is Expense => e !== null && (e.isShared === false || e.splitWithIds.length > 0));
+
     onUpdateTrip({
       ...trip,
-      participants: trip.participants.filter(p => p.id !== id)
+      participants: trip.participants.filter((p) => p.id !== id),
+      expenses: orphanedExpenses,
     });
   };
 
@@ -189,19 +202,25 @@ export const Budget: React.FC<BudgetProps> = ({ trip, onUpdateTrip }) => {
     expenseScope === 'shared' ? e.isShared !== false : e.isShared === false
   );
 
-  // Calculate balances using ONLY shared expenses
+  // Calculate balances using ONLY shared expenses.
+  // Defensively skip entries whose payer or splitter has been deleted, so a
+  // stale id doesn't introduce NaN into the entire balance table.
   const calculateBalances = () => {
     const balances: { [id: string]: number } = {};
-    trip.participants.forEach(p => balances[p.id] = 0);
-    trip.expenses.filter(e => e.isShared !== false).forEach(exp => {
-      const amount = exp.amount;
-      balances[exp.payerId] += amount;
-      const splitCount = exp.splitWithIds.length;
-      if (splitCount > 0) {
-        const share = amount / splitCount;
-        exp.splitWithIds.forEach(id => { balances[id] -= share; });
-      }
-    });
+    const valid = new Set(trip.participants.map((p) => p.id));
+    trip.participants.forEach((p) => (balances[p.id] = 0));
+    trip.expenses
+      .filter((e) => e.isShared !== false)
+      .forEach((exp) => {
+        if (!valid.has(exp.payerId)) return;
+        const splitters = (exp.splitWithIds ?? []).filter((id) => valid.has(id));
+        if (splitters.length === 0) return;
+        balances[exp.payerId] += exp.amount;
+        const share = exp.amount / splitters.length;
+        splitters.forEach((id) => {
+          balances[id] -= share;
+        });
+      });
     return balances;
   };
 
@@ -363,7 +382,7 @@ export const Budget: React.FC<BudgetProps> = ({ trip, onUpdateTrip }) => {
                         </p>
                       )}
                       {exp.isShared !== false && (
-                        <p className="text-[10px] text-milk-tea-400">分給 {exp.splitWithIds.length} 人</p>
+                        <p className="text-[10px] text-milk-tea-400">分給 {(exp.splitWithIds ?? []).length} 人</p>
                       )}
                     </div>
                     <button onClick={() => handleDeleteExpense(exp.id)} className="text-accent-error opacity-50 hover:opacity-100">
@@ -508,11 +527,11 @@ export const Budget: React.FC<BudgetProps> = ({ trip, onUpdateTrip }) => {
         )}
       </main>
 
-      {/* Add Expense Modal */}
+      {/* Add Expense Modal — portaled to <body> so the per-tab motion.div
+          doesn't trap it inside a stacking context where BottomNav covers
+          the confirm button. */}
       <AnimatePresence>
-        {showAddExpense && (
-          // Constrain to 100dvh so `items-end` doesn't park the modal behind
-          // the iOS bottom toolbar / home indicator (which hides the save button).
+        {showAddExpense && createPortal(
           <div
             className="fixed inset-x-0 top-0 z-[60] flex items-end justify-center bg-black/40 backdrop-blur-sm"
             style={{ height: '100dvh' }}
@@ -569,10 +588,16 @@ export const Budget: React.FC<BudgetProps> = ({ trip, onUpdateTrip }) => {
                 <div className="flex space-x-2">
                   <div className="flex-1">
                     <label className="text-xs font-bold text-milk-tea-400 block mb-1">金額</label>
-                    <input 
-                      type="number" 
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      inputMode="decimal"
                       value={newExpense.amount || ''}
-                      onChange={e => setNewExpense({...newExpense, amount: Number(e.target.value)})}
+                      onChange={(e) => {
+                        const v = Number(e.target.value);
+                        setNewExpense({ ...newExpense, amount: Number.isFinite(v) && v >= 0 ? v : 0 });
+                      }}
                       className="w-full bg-milk-tea-50 border border-milk-tea-100 rounded-xl p-3 font-mono"
                     />
                   </div>
@@ -609,7 +634,7 @@ export const Budget: React.FC<BudgetProps> = ({ trip, onUpdateTrip }) => {
                     </div>
                   </div>
                 )}
-                <button 
+                <button
                   onClick={handleAddExpense}
                   className="w-full py-4 bg-milk-tea-500 text-white rounded-xl font-bold shadow-lg mt-4"
                 >
@@ -617,13 +642,14 @@ export const Budget: React.FC<BudgetProps> = ({ trip, onUpdateTrip }) => {
                 </button>
               </div>
             </motion.div>
-          </div>
+          </div>,
+          document.body,
         )}
       </AnimatePresence>
 
       {/* Add Participant Modal */}
       <AnimatePresence>
-        {showAddParticipant && (
+        {showAddParticipant && createPortal(
           <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 backdrop-blur-sm p-6">
             <motion.div 
               initial={{ scale: 0.9, opacity: 0 }}
@@ -660,13 +686,14 @@ export const Budget: React.FC<BudgetProps> = ({ trip, onUpdateTrip }) => {
                 </div>
               </div>
             </motion.div>
-          </div>
+          </div>,
+          document.body,
         )}
       </AnimatePresence>
 
       {/* Edit Participant Modal */}
       <AnimatePresence>
-        {editingParticipant && (
+        {editingParticipant && createPortal(
           <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 backdrop-blur-sm p-6">
             <motion.div
               initial={{ scale: 0.9, opacity: 0 }}
@@ -703,7 +730,8 @@ export const Budget: React.FC<BudgetProps> = ({ trip, onUpdateTrip }) => {
                 </div>
               </div>
             </motion.div>
-          </div>
+          </div>,
+          document.body,
         )}
       </AnimatePresence>
     </div>
