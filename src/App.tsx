@@ -1,4 +1,5 @@
 import React from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { Home } from './pages/Home';
 import { TripOverview } from './pages/TripOverview';
@@ -122,29 +123,36 @@ export default function App() {
 
       <BottomNav activeTab={activeTab} onTabChange={setActiveTab} />
 
-      {/* Toast 系統：對齊外殼頂端，避免被卷動帶走 */}
-      <div
-        className="absolute left-1/2 -translate-x-1/2 z-50 flex flex-col items-center space-y-2 pointer-events-none"
-        style={{ top: 'calc(env(safe-area-inset-top, 0px) + 5rem)' }}
-      >
-        <AnimatePresence>
-          {toasts.map((toast) => (
-            <motion.div
-              key={toast.id}
-              initial={{ opacity: 0, y: -20, scale: 0.9 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.9 }}
-              className={`px-6 py-3 rounded-2xl shadow-xl flex items-center space-x-2 pointer-events-auto ${
-                toast.type === 'success' ? 'bg-[#3DBDAD] text-white' :
-                toast.type === 'error'   ? 'bg-[#E8538C] text-white' :
-                                           'bg-[#E8A830] text-white'
-              }`}
-            >
-              <span className="text-sm font-bold">{toast.message}</span>
-            </motion.div>
-          ))}
-        </AnimatePresence>
-      </div>
+      {/* Toast 系統 — portal 到 <body> with z-[200] so it renders ABOVE the
+          modals (which were portaled to <body> at z-[60] in PR #8). Without
+          this, every success/error toast fires correctly but is painted
+          underneath any open modal — users get no upload feedback and
+          conclude "好像沒真的上傳". */}
+      {typeof document !== 'undefined' && createPortal(
+        <div
+          className="fixed left-1/2 -translate-x-1/2 z-[200] flex flex-col items-center space-y-2 pointer-events-none"
+          style={{ top: 'calc(env(safe-area-inset-top, 0px) + 5rem)' }}
+        >
+          <AnimatePresence>
+            {toasts.map((toast) => (
+              <motion.div
+                key={toast.id}
+                initial={{ opacity: 0, y: -20, scale: 0.9 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.9 }}
+                className={`px-6 py-3 rounded-2xl shadow-xl flex items-center space-x-2 pointer-events-auto ${
+                  toast.type === 'success' ? 'bg-[#3DBDAD] text-white' :
+                  toast.type === 'error'   ? 'bg-[#E8538C] text-white' :
+                                             'bg-[#E8A830] text-white'
+                }`}
+              >
+                <span className="text-sm font-bold">{toast.message}</span>
+              </motion.div>
+            ))}
+          </AnimatePresence>
+        </div>,
+        document.body,
+      )}
     </div>
   );
 }

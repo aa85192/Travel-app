@@ -9,6 +9,7 @@
  */
 import { get, set, del, keys, createStore } from 'idb-keyval';
 import imageCompression from 'browser-image-compression';
+import { abortAfter } from '../utils/abortAfter';
 
 const photoStore = createStore('travel-app-photos', 'photos');
 const WORKER_URL = 'https://visa-rate.aa85192.workers.dev';
@@ -21,8 +22,38 @@ const COMPRESSION_OPTIONS = {
   initialQuality: 0.8,
 };
 
+// Cap each step so the UI doesn't sit on "上傳中…" forever when the Worker
+// is cold, the network is flaky, or the webworker fails to spin up.
+const COMPRESS_TIMEOUT_MS = 45_000;
+const UPLOAD_TIMEOUT_MS   = 60_000;
+
+async function withTimeout<T>(p: Promise<T>, ms: number, label: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  try {
+    return await Promise.race([
+      p,
+      new Promise<T>((_, reject) => {
+        timer = setTimeout(() => reject(new Error(`${label} 超時（${Math.round(ms / 1000)}s）`)), ms);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 async function compressImage(file: File): Promise<Blob> {
-  return imageCompression(file, COMPRESSION_OPTIONS);
+  try {
+    return await withTimeout(imageCompression(file, COMPRESSION_OPTIONS), COMPRESS_TIMEOUT_MS, '影像壓縮');
+  } catch (e) {
+    // If the web worker route fails (some Safari + CSP combos hang), retry
+    // on the main thread before giving up.
+    console.warn('[photoStore] compression with webworker failed, retrying on main thread:', e);
+    return withTimeout(
+      imageCompression(file, { ...COMPRESSION_OPTIONS, useWebWorker: false }),
+      COMPRESS_TIMEOUT_MS,
+      '影像壓縮',
+    );
+  }
 }
 
 /** Compress, upload to Drive via Worker, cache locally. Returns Drive fileId. */
@@ -32,6 +63,9 @@ export async function savePhoto(file: File | Blob): Promise<string> {
     method: 'POST',
     headers: { 'Content-Type': blob.type || 'image/webp' },
     body: blob,
+    // Without an abort signal a stalled Cloudflare cold-start or a flaky
+    // mobile connection leaves the UI sitting on "上傳中…" forever.
+    signal: abortAfter(UPLOAD_TIMEOUT_MS),
   });
   if (!res.ok) {
     const errBody = await res.text().catch(() => '');
