@@ -1,10 +1,11 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { ArrowLeft, Navigation, Car, Clock, Ruler, Banknote, Loader2, AlertCircle, Search, X, MapPin } from 'lucide-react';
+import { ArrowLeft, Navigation, Car, Clock, Ruler, Banknote, Loader2, AlertCircle, Search, X, MapPin, Sparkles, Languages } from 'lucide-react';
 import { useUIStore } from '../stores/uiStore';
 import { fetchKakaoCarRoute, vertexesToLatLng, KakaoRoute } from '../services/kakaoDirectionsService';
 import { openKakaoMapDirections, openNaverMapDirections } from '../utils/deepLink';
 import { searchPlaces, PlaceResult } from '../services/placeSearchService';
+import { translateKoreanPlaces } from '../services/geminiSearchService';
 
 const JS_KEY = import.meta.env.VITE_KAKAO_JS_KEY as string | undefined;
 
@@ -60,10 +61,12 @@ export const MapPage: React.FC<MapPageProps> = ({ onBack }) => {
   const [routeLoading, setRouteLoading] = useState(false);
 
   // ── 探索模式搜尋 ────────────────────────────────────────────
-  const [searchQuery, setSearchQuery]     = useState('');
-  const [searchResults, setSearchResults] = useState<PlaceResult[]>([]);
-  const [searchLoading, setSearchLoading] = useState(false);
-  const [searchOpen, setSearchOpen]       = useState(false);
+  const [searchQuery, setSearchQuery]         = useState('');
+  const [searchResults, setSearchResults]     = useState<PlaceResult[]>([]);
+  const [searchLoading, setSearchLoading]     = useState(false);
+  const [searchOpen, setSearchOpen]           = useState(false);
+  const [translatedNames, setTranslatedNames] = useState<Record<string, string>>({});
+  const [isTranslating, setIsTranslating]     = useState(false);
   const searchOverlayRef = useRef<any>(null);
   const searchDebounce   = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -263,13 +266,33 @@ export const MapPage: React.FC<MapPageProps> = ({ onBack }) => {
   const handleSearchChange = useCallback((q: string) => {
     setSearchQuery(q);
     if (searchDebounce.current) clearTimeout(searchDebounce.current);
-    if (!q.trim()) { setSearchResults([]); setSearchOpen(false); return; }
+    if (!q.trim()) {
+      setSearchResults([]);
+      setSearchOpen(false);
+      setTranslatedNames({});
+      return;
+    }
     searchDebounce.current = setTimeout(async () => {
       setSearchLoading(true);
+      setTranslatedNames({});
       try {
         const results = await searchPlaces(q);
         setSearchResults(results);
         setSearchOpen(results.length > 0);
+
+        // 自動 AI 翻譯韓文地名
+        if (results.length > 0) {
+          setIsTranslating(true);
+          try {
+            const names = results.map((r) => r.name);
+            const translations = await translateKoreanPlaces(names);
+            setTranslatedNames(translations);
+          } catch {
+            // 翻譯失敗不影響搜尋結果
+          } finally {
+            setIsTranslating(false);
+          }
+        }
       } catch {
         setSearchResults([]);
       } finally {
@@ -278,9 +301,10 @@ export const MapPage: React.FC<MapPageProps> = ({ onBack }) => {
     }, 400);
   }, []);
 
-  const handleSelectPlace = useCallback((place: PlaceResult) => {
+  const handleSelectPlace = useCallback((place: PlaceResult, zhName?: string) => {
     setSearchOpen(false);
-    setSearchQuery(place.name);
+    const displayName = zhName || place.name;
+    setSearchQuery(displayName);
 
     const map = kakaoMap.current;
     if (!map) return;
@@ -294,6 +318,14 @@ export const MapPage: React.FC<MapPageProps> = ({ onBack }) => {
       searchOverlayRef.current.setMap(null);
     }
 
+    // 主標籤顯示中文名（若有），副標籤顯示韓文原名
+    const labelHtml = zhName && zhName !== place.name
+      ? `<div style="text-align:center">
+           <div style="font-size:12px;font-weight:bold;line-height:1.3">${zhName}</div>
+           <div style="font-size:10px;opacity:0.8;margin-top:1px">${place.name}</div>
+         </div>`
+      : `<div style="font-size:12px;font-weight:bold">${place.name}</div>`;
+
     const content = `
       <div style="
         display:flex;flex-direction:column;align-items:center;
@@ -302,12 +334,10 @@ export const MapPage: React.FC<MapPageProps> = ({ onBack }) => {
       ">
         <div style="
           background:#E8538C;color:#fff;
-          padding:4px 10px;border-radius:12px;
-          font-size:12px;font-weight:bold;
+          padding:5px 12px;border-radius:14px;
           box-shadow:0 2px 6px rgba(0,0,0,.25);
-          margin-bottom:4px;max-width:180px;
-          overflow:hidden;text-overflow:ellipsis;
-        ">${place.name}</div>
+          margin-bottom:4px;max-width:200px;
+        ">${labelHtml}</div>
         <div style="
           width:12px;height:12px;border-radius:50%;
           background:#E8538C;border:2.5px solid #fff;
@@ -376,29 +406,76 @@ export const MapPage: React.FC<MapPageProps> = ({ onBack }) => {
                 )}
               </div>
 
-              {/* 搜尋結果下拉 */}
+              {/* 搜尋結果下拉（Google 風格） */}
               <AnimatePresence>
                 {searchOpen && (
                   <motion.div
-                    initial={{ opacity: 0, y: -4 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -4 }}
+                    initial={{ opacity: 0, y: -6, scale: 0.98 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: -6, scale: 0.98 }}
                     transition={{ duration: 0.15 }}
-                    className="absolute left-4 right-4 top-full mt-1 bg-white rounded-2xl shadow-xl border border-milk-tea-100 overflow-hidden z-30"
+                    className="absolute left-4 right-4 top-full mt-1.5 bg-white rounded-2xl shadow-2xl border border-milk-tea-100 overflow-hidden z-30"
                   >
-                    {searchResults.map((place) => (
-                      <button
-                        key={place.id}
-                        onClick={() => handleSelectPlace(place)}
-                        className="w-full flex items-center gap-3 px-4 py-3 hover:bg-milk-tea-50 transition-colors text-left border-b border-milk-tea-50 last:border-0"
-                      >
-                        <MapPin className="w-4 h-4 text-milk-tea-400 flex-shrink-0" />
-                        <div className="min-w-0">
-                          <p className="text-sm font-bold text-milk-tea-900 truncate">{place.name}</p>
-                          {place.address && <p className="text-[11px] text-milk-tea-400 truncate">{place.address}</p>}
-                        </div>
-                      </button>
-                    ))}
+                    {/* AI 翻譯狀態列 */}
+                    <AnimatePresence>
+                      {isTranslating && (
+                        <motion.div
+                          initial={{ opacity: 0, height: 0 }}
+                          animate={{ opacity: 1, height: 'auto' }}
+                          exit={{ opacity: 0, height: 0 }}
+                          className="flex items-center gap-2 px-4 py-2 bg-purple-50 border-b border-purple-100"
+                        >
+                          <Loader2 className="w-3 h-3 animate-spin text-purple-400 flex-shrink-0" />
+                          <span className="text-[11px] text-purple-500 font-medium">AI 正在翻譯韓文地名…</span>
+                        </motion.div>
+                      )}
+                      {!isTranslating && Object.keys(translatedNames).length > 0 && (
+                        <motion.div
+                          initial={{ opacity: 0, height: 0 }}
+                          animate={{ opacity: 1, height: 'auto' }}
+                          exit={{ opacity: 0, height: 0 }}
+                          className="flex items-center gap-2 px-4 py-2 bg-purple-50 border-b border-purple-100"
+                        >
+                          <Languages className="w-3 h-3 text-purple-400 flex-shrink-0" />
+                          <span className="text-[11px] text-purple-500 font-medium">已用 AI 翻譯成繁體中文</span>
+                          <Sparkles className="w-3 h-3 text-purple-300 flex-shrink-0 ml-auto" />
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+
+                    {searchResults.map((place) => {
+                      const zhName = translatedNames[place.name];
+                      const displayName = zhName || place.name;
+                      const showKorean = zhName && zhName !== place.name;
+                      return (
+                        <button
+                          key={place.id}
+                          onClick={() => handleSelectPlace(place, zhName)}
+                          className="w-full flex items-center gap-3 px-4 py-3 hover:bg-milk-tea-50 active:bg-milk-tea-100 transition-colors text-left border-b border-milk-tea-50 last:border-0 group"
+                        >
+                          {/* 圓形地圖圖示 */}
+                          <div className="w-8 h-8 rounded-full bg-milk-tea-100 group-hover:bg-milk-tea-200 flex items-center justify-center flex-shrink-0 transition-colors">
+                            <MapPin className="w-3.5 h-3.5 text-milk-tea-500" />
+                          </div>
+
+                          {/* 名稱與地址 */}
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <p className="text-sm font-semibold text-milk-tea-900 truncate">{displayName}</p>
+                              {zhName && (
+                                <Sparkles className="w-3 h-3 text-purple-400 flex-shrink-0" />
+                              )}
+                            </div>
+                            {showKorean && (
+                              <p className="text-[11px] text-milk-tea-400 truncate">{place.name}</p>
+                            )}
+                            {place.address && (
+                              <p className="text-[11px] text-milk-tea-300 truncate mt-0.5">{place.address}</p>
+                            )}
+                          </div>
+                        </button>
+                      );
+                    })}
                   </motion.div>
                 )}
               </AnimatePresence>
