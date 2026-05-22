@@ -51,7 +51,7 @@ declare global {
 }
 
 export const MapPage: React.FC<MapPageProps> = ({ onBack }) => {
-  const { mapRouteRequest, mapPreviewSpot, setMapPreviewSpot } = useUIStore();
+  const { mapRouteRequest, mapPreviewSpot, setMapPreviewSpot, setMapRoute } = useUIStore();
   const mapRef   = useRef<HTMLDivElement>(null);
   const kakaoMap = useRef<any>(null);
 
@@ -396,7 +396,7 @@ export const MapPage: React.FC<MapPageProps> = ({ onBack }) => {
                   value={searchQuery}
                   onChange={(e) => handleSearchChange(e.target.value)}
                   onFocus={() => searchResults.length > 0 && setSearchOpen(true)}
-                  placeholder="搜尋景點、餐廳、咖啡廳…"
+                  placeholder="可用中文搜尋景點、餐廳、咖啡廳…"
                   className="flex-1 bg-transparent text-sm outline-none text-milk-tea-900 placeholder:text-milk-tea-300"
                 />
                 {searchQuery && (
@@ -519,13 +519,13 @@ export const MapPage: React.FC<MapPageProps> = ({ onBack }) => {
     <div className="flex flex-col h-full bg-milk-tea-50">
       {/* 頂部標題列 */}
       <div className="flex items-center px-4 py-3 bg-white border-b border-milk-tea-200 z-10 flex-shrink-0">
-        <button onClick={onBack} className="mr-3 w-8 h-8 flex items-center justify-center rounded-full hover:bg-milk-tea-100 transition-colors">
+        <button onClick={onBack} className="mr-3 w-8 h-8 flex items-center justify-center rounded-full hover:bg-milk-tea-100 transition-colors flex-shrink-0">
           <ArrowLeft className="w-5 h-5 text-milk-tea-600" />
         </button>
         <div className="flex-1 min-w-0">
           <div className="flex items-center space-x-1.5">
             <span
-              className="px-2 py-0.5 rounded-full text-[10px] font-bold text-white"
+              className="px-2 py-0.5 rounded-full text-[10px] font-bold text-white flex-shrink-0"
               style={{ backgroundColor: modeColor }}
             >
               {MODE_LABEL[mode]}
@@ -535,6 +535,14 @@ export const MapPage: React.FC<MapPageProps> = ({ onBack }) => {
             </span>
           </div>
         </div>
+        {/* 回到探索地圖 */}
+        <button
+          onClick={() => setMapRoute(null)}
+          className="ml-2 flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-milk-tea-100 hover:bg-milk-tea-200 transition-colors flex-shrink-0"
+        >
+          <MapPin className="w-3 h-3 text-milk-tea-600" />
+          <span className="text-[11px] font-semibold text-milk-tea-700">地圖首頁</span>
+        </button>
       </div>
 
       {/* 地圖區域 */}
