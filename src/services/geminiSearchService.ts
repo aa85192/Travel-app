@@ -136,3 +136,70 @@ export async function searchSpotsWithGemini(query: string): Promise<GeminiSpotRe
 
   throw new Error('AI 服務目前繁忙，請稍後再試');
 }
+
+/** 韓文字元偵測 */
+function containsKorean(text: string): boolean {
+  return /[가-힯]/.test(text);
+}
+
+/**
+ * 用 Gemini + Google Search 批次翻譯韓文地名成繁體中文
+ * @returns 韓文名 → 繁中名 的對照 Map
+ */
+export async function translateKoreanPlaces(names: string[]): Promise<Record<string, string>> {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) return {};
+
+  const toTranslate = names.filter(containsKorean);
+  if (toTranslate.length === 0) return {};
+
+  const numbered = toTranslate.map((n, i) => `${i + 1}. ${n}`).join('\n');
+  const prompt =
+    `以下是韓國地點的韓文名稱列表，請透過 Google Search 查詢每個地點最常見的繁體中文名稱（台灣慣用譯名）。\n` +
+    `${numbered}\n\n` +
+    `只回傳純 JSON 陣列，不要任何說明或 markdown 圍欄：\n` +
+    `[{"ko":"韓文名","zh":"繁中名"},...]`;
+
+  try {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': apiKey,
+        },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          tools: [{ google_search: {} }],
+          generationConfig: {
+            thinkingConfig: { thinkingBudget: 0 },
+            temperature: 0.1,
+          },
+        }),
+      }
+    );
+
+    if (!res.ok) return {};
+
+    const data = await res.json();
+    const parts: any[] = data?.candidates?.[0]?.content?.parts ?? [];
+    const text = parts.map((p) => p?.text ?? '').join('').trim();
+
+    const arrayMatch = text.match(/\[[\s\S]*\]/);
+    if (!arrayMatch) return {};
+
+    const parsed = JSON.parse(arrayMatch[0]);
+    if (!Array.isArray(parsed)) return {};
+
+    const result: Record<string, string> = {};
+    for (const item of parsed) {
+      if (item.ko && item.zh && item.zh !== item.ko) {
+        result[item.ko] = item.zh;
+      }
+    }
+    return result;
+  } catch {
+    return {};
+  }
+}
