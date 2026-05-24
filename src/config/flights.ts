@@ -6,7 +6,10 @@ export interface FlightPassenger {
   checked: string;
 }
 
-export interface FlightTemplate {
+export interface Flight {
+  id: string;
+  flightNumber: string;
+  date: string;
   airline: string;
   cabin: string;
   direction: string;
@@ -15,20 +18,17 @@ export interface FlightTemplate {
   departure: string;
   arrival: string;
   duration: string;
-}
-
-export interface Flight extends FlightTemplate {
-  id: string;
-  flightNumber: string;
-  date: string;
   passengers?: FlightPassenger[];
 }
 
 const CINDY_HASH =
   'c47d6edb98152fe87bdd671364e75a8cd6d911e6b7428fa656ab834a6d3ad411';
 
-export const FLIGHT_TEMPLATES: Record<string, FlightTemplate> = {
-  BX796: {
+const CINDY_DEFAULT_FLIGHTS: Flight[] = [
+  {
+    id: 'cindy-bx796',
+    flightNumber: 'BX796',
+    date: '2026.06.05',
     airline: 'Air Busan',
     cabin: '經濟艙',
     direction: '去程',
@@ -37,25 +37,6 @@ export const FLIGHT_TEMPLATES: Record<string, FlightTemplate> = {
     departure: '14:15',
     arrival: '17:55',
     duration: '2h 40m',
-  },
-  '7C6255': {
-    airline: 'Jeju Air',
-    cabin: '經濟艙',
-    direction: '回程',
-    from: { code: 'PUS', name: '金海國際機場' },
-    to: { code: 'KHH', name: '高雄國際機場' },
-    departure: '14:15',
-    arrival: '16:00',
-    duration: '2h 45m',
-  },
-};
-
-const CINDY_DEFAULT_FLIGHTS: Flight[] = [
-  {
-    id: 'cindy-bx796',
-    flightNumber: 'BX796',
-    date: '2026.06.05',
-    ...FLIGHT_TEMPLATES.BX796,
     passengers: [
       { name: 'YU-HSIN LIANG', carryOn: '10 kg', checked: '15 kg' },
       { name: 'YU-XIN LO', carryOn: '10 kg', checked: '15 kg' },
@@ -65,7 +46,14 @@ const CINDY_DEFAULT_FLIGHTS: Flight[] = [
     id: 'cindy-7c6255',
     flightNumber: '7C6255',
     date: '2026.06.09',
-    ...FLIGHT_TEMPLATES['7C6255'],
+    airline: 'Jeju Air',
+    cabin: '經濟艙',
+    direction: '回程',
+    from: { code: 'PUS', name: '金海國際機場' },
+    to: { code: 'KHH', name: '高雄國際機場' },
+    departure: '14:15',
+    arrival: '16:00',
+    duration: '2h 45m',
     passengers: [
       { name: 'YU-HSIN LIANG', carryOn: '10 kg', checked: '15 kg' },
       { name: 'YU-XIN LO', carryOn: '10 kg', checked: '15 kg' },
@@ -108,22 +96,4 @@ export function formatFlightDate(input: string): string | null {
   if (!m) return null;
   const [, y, mo, d] = m;
   return `${y}.${mo.padStart(2, '0')}.${d.padStart(2, '0')}`;
-}
-
-/** 嘗試以代碼 + 日期建立新班機；代碼不在註冊表時回傳 null */
-export function buildFlightFromCode(
-  rawCode: string,
-  rawDate: string,
-): Flight | null {
-  const code = rawCode.trim().toUpperCase().replace(/\s+/g, '');
-  const date = formatFlightDate(rawDate);
-  if (!code || !date) return null;
-  const tmpl = FLIGHT_TEMPLATES[code];
-  if (!tmpl) return null;
-  return {
-    id: `${code}-${date}-${Date.now()}`,
-    flightNumber: code,
-    date,
-    ...tmpl,
-  };
 }

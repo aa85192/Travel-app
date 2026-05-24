@@ -5,7 +5,8 @@ import { motion, AnimatePresence } from 'motion/react';
 import { Trip, CollectionCategory, CollectionLink } from '../types';
 import { useUIStore } from '../stores/uiStore';
 import { getAuthName } from '../components/PasswordGate';
-import { Flight, buildFlightFromCode, loadFlights, saveFlights } from '../config/flights';
+import { Flight, formatFlightDate, loadFlights, saveFlights } from '../config/flights';
+import { fetchFlightByCode } from '../services/geminiFlightService';
 
 interface HomeProps {
   trip: Trip;
@@ -24,7 +25,7 @@ const CATEGORY_LABELS: Record<string, string> = {
   activity: '活動', other: '其他',
 };
 
-/* ── 航班代碼匯入表單 ── */
+/* ── 航班代碼匯入表單（AI 上網查） ── */
 function FlightImportForm({
   onAdd,
   onCancel,
@@ -35,18 +36,28 @@ function FlightImportForm({
   const [code, setCode] = useState('');
   const [date, setDate] = useState('');
   const [error, setError] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const flight = buildFlightFromCode(code, date);
-    if (!flight) {
-      setError('找不到此班機代碼，或日期格式有誤');
+    if (isLoading) return;
+    const displayDate = formatFlightDate(date);
+    if (!displayDate) {
+      setError('日期格式有誤');
       return;
     }
-    onAdd(flight);
-    setCode('');
-    setDate('');
     setError('');
+    setIsLoading(true);
+    try {
+      const flight = await fetchFlightByCode(code, displayDate);
+      onAdd(flight);
+      setCode('');
+      setDate('');
+    } catch (err: any) {
+      setError(err?.message ?? 'AI 查詢失敗');
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -56,29 +67,39 @@ function FlightImportForm({
           value={code}
           onChange={(e) => { setCode(e.target.value); if (error) setError(''); }}
           placeholder="班機代碼"
-          className="bg-milk-tea-50 border border-milk-tea-100 rounded-xl px-3 py-2 text-sm font-mono text-gray-900 placeholder-gray-300 outline-none focus:ring-2 focus:ring-milk-tea-300"
+          disabled={isLoading}
+          className="bg-milk-tea-50 border border-milk-tea-100 rounded-xl px-3 py-2 text-sm font-mono text-gray-900 placeholder-gray-300 outline-none focus:ring-2 focus:ring-milk-tea-300 disabled:opacity-60"
         />
         <input
           type="date"
           value={date}
           onChange={(e) => { setDate(e.target.value); if (error) setError(''); }}
-          className="bg-milk-tea-50 border border-milk-tea-100 rounded-xl px-3 py-2 text-sm text-gray-900 outline-none focus:ring-2 focus:ring-milk-tea-300"
+          disabled={isLoading}
+          className="bg-milk-tea-50 border border-milk-tea-100 rounded-xl px-3 py-2 text-sm text-gray-900 outline-none focus:ring-2 focus:ring-milk-tea-300 disabled:opacity-60"
         />
       </div>
       {error && <p className="text-[11px] text-accent-error px-1">{error}</p>}
       <div className="flex items-center space-x-2">
         <button
           type="submit"
-          disabled={!code.trim() || !date.trim()}
-          className="flex-1 py-2 bg-milk-tea-500 text-white rounded-xl text-xs font-bold disabled:opacity-40"
+          disabled={!code.trim() || !date.trim() || isLoading}
+          className="flex-1 py-2 bg-milk-tea-500 text-white rounded-xl text-xs font-bold flex items-center justify-center space-x-1.5 disabled:opacity-40"
         >
-          匯入
+          {isLoading ? (
+            <>
+              <div className="w-3.5 h-3.5 border-2 border-white/40 border-t-white rounded-full animate-spin" />
+              <span>AI 查詢中…</span>
+            </>
+          ) : (
+            <span>AI 匯入</span>
+          )}
         </button>
         {onCancel && (
           <button
             type="button"
             onClick={onCancel}
-            className="px-3 py-2 text-xs text-milk-tea-400 hover:text-milk-tea-600"
+            disabled={isLoading}
+            className="px-3 py-2 text-xs text-milk-tea-400 hover:text-milk-tea-600 disabled:opacity-40"
           >
             取消
           </button>
@@ -125,7 +146,7 @@ function FlightCard() {
             <Plane className="w-5 h-5 text-milk-tea-400" />
           </div>
           <p className="text-sm font-bold text-gray-900">尚無班機資訊</p>
-          <p className="text-[11px] text-gray-400 mt-0.5">輸入班機代碼 + 出發日期即可匯入</p>
+          <p className="text-[11px] text-gray-400 mt-0.5">輸入班機代碼 + 出發日期，AI 會自動上網查</p>
         </div>
         <FlightImportForm onAdd={addFlight} />
       </div>
