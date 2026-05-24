@@ -1,5 +1,6 @@
 import React from 'react';
 import { Trip } from '../../types';
+import { getAuthName } from '../PasswordGate';
 
 interface StoryCardProps {
   trip: Trip;
@@ -16,6 +17,8 @@ export const StoryCard = React.forwardRef<HTMLDivElement, StoryCardProps>(
     const days = trip.days.length;
     const allSpots = trip.days.flatMap((d) => d.spots);
     const featured = allSpots.filter((s) => s.photo).slice(0, 9);
+    const rawName = getAuthName();
+    const ownerName = rawName ? rawName.charAt(0).toUpperCase() + rawName.slice(1) : null;
 
     // OKLCH keeps these tones perceptually balanced across every hue —
     // no neon yellows, no muddy greens, text stays legible on the gradient.
@@ -55,7 +58,7 @@ export const StoryCard = React.forwardRef<HTMLDivElement, StoryCardProps>(
         {/* Header */}
         <div style={{ position: 'relative', zIndex: 1 }}>
           <div style={{ fontSize: 32, opacity: 0.6, fontWeight: 600 }}>
-            🐻 Cindy&apos;s Travel
+            🐻 {ownerName ? `${ownerName}'s Travel` : 'Travel'}
           </div>
           <h1
             style={{

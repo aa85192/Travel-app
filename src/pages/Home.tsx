@@ -418,12 +418,12 @@ export const Home: React.FC<HomeProps> = ({ trip, onUpdateTrip, onNavigate }) =>
 
   const displayName = useMemo(() => {
     const raw = getAuthName();
-    if (!raw) return 'Cindy';
+    if (!raw) return null;
     return raw.charAt(0).toUpperCase() + raw.slice(1);
   }, []);
 
   React.useEffect(() => {
-    document.title = `${displayName}'s World 🌸`;
+    document.title = displayName ? `${displayName}'s World 🌸` : 'Paradise 🌸';
   }, [displayName]);
 
   const daysUntil = useMemo(() => {
@@ -450,7 +450,8 @@ export const Home: React.FC<HomeProps> = ({ trip, onUpdateTrip, onNavigate }) =>
     const blob = new Blob([JSON.stringify(trip, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    a.href = url; a.download = `cindy_trip_${trip.id}.json`; a.click();
+    const prefix = displayName ? `${displayName.toLowerCase()}_` : '';
+    a.href = url; a.download = `${prefix}trip_${trip.id}.json`; a.click();
     URL.revokeObjectURL(url);
     addToast('行程已匯出', 'success');
   };
@@ -473,7 +474,9 @@ export const Home: React.FC<HomeProps> = ({ trip, onUpdateTrip, onNavigate }) =>
         style={{ paddingTop: 'calc(env(safe-area-inset-top, 0px) + 2.5rem)' }}
       >
         <div>
-          <h1 className="text-xl font-extrabold tracking-tight text-milk-tea-900">🎀✨{displayName}'s Paradise☁️💖</h1>
+          <h1 className="text-xl font-extrabold tracking-tight text-milk-tea-900">
+            {displayName ? `🎀✨${displayName}'s Paradise☁️💖` : `🎀✨Paradise☁️💖`}
+          </h1>
         </div>
         <div className="flex space-x-2">
           <label className="w-9 h-9 bg-white rounded-full shadow-sm flex items-center justify-center border border-milk-tea-100 cursor-pointer">
