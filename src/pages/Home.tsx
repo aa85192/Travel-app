@@ -4,6 +4,7 @@ import { Download, Upload, MapPin, ChevronRight, Wallet, Plane,
 import { motion, AnimatePresence } from 'motion/react';
 import { Trip, CollectionCategory, CollectionLink } from '../types';
 import { useUIStore } from '../stores/uiStore';
+import { getAuthName } from '../components/PasswordGate';
 
 interface HomeProps {
   trip: Trip;
@@ -415,6 +416,16 @@ export const Home: React.FC<HomeProps> = ({ trip, onUpdateTrip, onNavigate }) =>
   const { addToast } = useUIStore();
   const [activeSection, setActiveSection] = useState<string>('flight');
 
+  const displayName = useMemo(() => {
+    const raw = getAuthName();
+    if (!raw) return 'Cindy';
+    return raw.charAt(0).toUpperCase() + raw.slice(1);
+  }, []);
+
+  React.useEffect(() => {
+    document.title = `${displayName}'s World 🌸`;
+  }, [displayName]);
+
   const daysUntil = useMemo(() => {
     const today = new Date(); today.setHours(0, 0, 0, 0);
     return Math.ceil((new Date(trip.startDate).getTime() - today.getTime()) / 86400000);
@@ -462,7 +473,7 @@ export const Home: React.FC<HomeProps> = ({ trip, onUpdateTrip, onNavigate }) =>
         style={{ paddingTop: 'calc(env(safe-area-inset-top, 0px) + 2.5rem)' }}
       >
         <div>
-          <h1 className="text-xl font-extrabold tracking-tight text-milk-tea-900">🎀✨Cindy's Paradise☁️💖</h1>
+          <h1 className="text-xl font-extrabold tracking-tight text-milk-tea-900">🎀✨{displayName}'s Paradise☁️💖</h1>
         </div>
         <div className="flex space-x-2">
           <label className="w-9 h-9 bg-white rounded-full shadow-sm flex items-center justify-center border border-milk-tea-100 cursor-pointer">
