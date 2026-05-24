@@ -10,4 +10,5 @@
  */
 export const VALID_HASHES: readonly string[] = [
   "c47d6edb98152fe87bdd671364e75a8cd6d911e6b7428fa656ab834a6d3ad411", // Cindy
+  "758d61f26a44448384e5c4468a0dcb7a2abe456067b0f7b505bc28b9411fe931", // ping
 ];

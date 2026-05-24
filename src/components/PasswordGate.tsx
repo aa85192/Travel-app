@@ -18,6 +18,18 @@ export function getAuthHash(): string | null {
   }
 }
 
+/** 取得登入時輸入的密碼明文，作為顯示名稱 */
+export function getAuthName(): string | null {
+  try {
+    const raw = localStorage.getItem(AUTH_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed?.name ?? null;
+  } catch {
+    return null;
+  }
+}
+
 /** 是否已登入 */
 export function isAuthenticated(): boolean {
   return getAuthHash() !== null;
@@ -53,7 +65,7 @@ export const PasswordGate: React.FC<PasswordGateProps> = ({ onSuccess }) => {
       const isValid = VALID_HASHES.includes(hash);
 
       if (isValid) {
-        localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify({ hash }));
+        localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify({ hash, name: password }));
         onSuccess();
       } else {
         setError('密碼錯誤，請再試一次');
