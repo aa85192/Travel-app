@@ -60,6 +60,28 @@ function triggerAnchorClick(url: string, newTab = true): void {
   }, 100);
 }
 
+// ─── Naver Map URL 查詢字串清理 ────────────────────────────
+
+/**
+ * Naver Map 的 /v5/search/{path} 端點對 path 中的 supplementary-plane 字元
+ * （如 emoji 🏨 U+1F3E8）會丟出 500 "URI malformed"，即使 encodeURIComponent
+ * 產生的 percent-encoding 本身合法。
+ * 這裡把 emoji / 變體選擇符 / ZWJ 去掉再餵給 URL，順便正規化空白。
+ */
+export function cleanNaverQuery(query: string): string {
+  return query
+    .replace(/\p{Extended_Pictographic}/gu, '')
+    .replace(/[︀-️‍]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** 組出可安全打開的 Naver Map 搜尋網址（自動清理 emoji）。 */
+export function buildNaverSearchUrl(query: string): string {
+  const cleaned = cleanNaverQuery(query);
+  return `https://map.naver.com/v5/search/${encodeURIComponent(cleaned)}`;
+}
+
 // ─── Android Intent URL 組裝 ──────────────────────────────
 
 /**
@@ -175,7 +197,7 @@ function openApp({ iosScheme, androidIntent, webFallback }: { iosScheme: string;
 /**
  * 在 Naver Map 開啟指定地點（僅顯示地點 marker）
  * 文件：https://guide.ncloud-docs.com/docs/en/maps-url-scheme
- * 
+ *
  * @param {object} place
  * @param {number} place.lat - 緯度
  * @param {number} place.lng - 經度
@@ -192,7 +214,7 @@ export function openInNaverMap(place: { lat: number; lng: number; name: string }
     `&appname=com.milkteatravel`;
 
   // Web fallback
-  const webFallback = `https://map.naver.com/v5/search/${encodedName}`;
+  const webFallback = buildNaverSearchUrl(name);
 
   // Android Intent
   const androidIntent = buildNaverIntentUrl(iosScheme, webFallback);
@@ -223,7 +245,7 @@ export function openKakaoMapDirections(
 export function searchInNaverMap(query: string): void {
   const encodedQuery = encodeURIComponent(query);
   const iosScheme = `nmap://search?query=${encodedQuery}&appname=com.milkteatravel`;
-  const webFallback = `https://map.naver.com/v5/search/${encodedQuery}`;
+  const webFallback = buildNaverSearchUrl(query);
   const androidIntent = buildNaverIntentUrl(iosScheme, webFallback);
   openApp({ iosScheme, androidIntent, webFallback });
 }
@@ -235,6 +257,7 @@ export function searchInNaverMap(query: string): void {
 export function openNaverMapDirections(destination: { lat: number; lng: number; name: string }): void {
   const { lat, lng, name } = destination;
   const encodedName = encodeURIComponent(name);
+  const encodedCleanName = encodeURIComponent(cleanNaverQuery(name));
 
   const iosScheme =
     `nmap://route/public?dlat=${lat}&dlng=${lng}` +
@@ -243,7 +266,7 @@ export function openNaverMapDirections(destination: { lat: number; lng: number; 
 
   const webFallback =
     `https://map.naver.com/v5/directions/-/` +
-    `${lng},${lat},${encodedName}/-/transit`;
+    `${lng},${lat},${encodedCleanName}/-/transit`;
 
   const androidIntent = buildNaverIntentUrl(iosScheme, webFallback);
 
@@ -291,7 +314,7 @@ export function diagnoseDeepLink(place: { lat: number; lng: number; name: string
   const iosScheme =
     `nmap://place?lat=${place.lat}&lng=${place.lng}` +
     `&name=${encodedName}&appname=com.milkteatravel`;
-  const webFallback = `https://map.naver.com/v5/search/${encodedName}`;
+  const webFallback = buildNaverSearchUrl(place.name);
 
   console.log('iOS scheme URL:', iosScheme);
   console.log('Web fallback URL:', webFallback);
