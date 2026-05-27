@@ -7,7 +7,7 @@ import {
 import { Spot, MOOD_META } from '../../types';
 import { PhotoThumbnail } from '../common/PhotoThumbnail';
 import { LocalPhoto } from '../common/LocalPhoto';
-import { openInNaverMap } from '../../utils/deepLink';
+import { openInNaverMap, buildNaverSearchUrl } from '../../utils/deepLink';
 import { useUIStore } from '../../stores/uiStore';
 import { useTripStore } from '../../stores/tripStore';
 import { useSettingsStore } from '../../stores/settingsStore';
@@ -472,7 +472,7 @@ export const SpotCard: React.FC<SpotCardProps> = ({ spot, dayNumber, index, dayD
                 <button
                   onClick={async (e) => {
                     e.stopPropagation();
-                    const url = `https://map.naver.com/v5/search/${encodeURIComponent(spot.name)}`;
+                    const url = buildNaverSearchUrl(spot.name);
                     const shareData = { title: spot.name, text: spot.address || spot.name, url };
                     try {
                       if (typeof navigator !== 'undefined' && (navigator as any).share) {

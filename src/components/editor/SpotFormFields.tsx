@@ -9,7 +9,7 @@ import { parseNaverMapLink } from '../../services/naverLinkParser';
 import { searchPlaces, PlaceResult } from '../../services/placeSearchService';
 import { searchSpotsWithGemini, GeminiSpotResult } from '../../services/geminiSearchService';
 import { fetchWikipediaPhoto } from '../../services/wikipediaPhotoService';
-import { searchInNaverMap } from '../../utils/deepLink';
+import { searchInNaverMap, buildNaverSearchUrl } from '../../utils/deepLink';
 import { useUIStore } from '../../stores/uiStore';
 import { fetchExchangeRates } from '../../services/exchangeRateService';
 
@@ -199,7 +199,7 @@ export const SpotFormFields: React.FC<SpotFormFieldsProps> = ({ formData, setFor
       return;
     }
 
-    const url = `https://map.naver.com/v5/search/${encodeURIComponent(query)}`;
+    const url = buildNaverSearchUrl(query);
     window.open(url, '_blank');
   };
 
@@ -367,7 +367,7 @@ export const SpotFormFields: React.FC<SpotFormFieldsProps> = ({ formData, setFor
             <button
               type="button"
               onClick={() => {
-                const url = `https://map.naver.com/v5/search/${encodeURIComponent(formData.name || '')}`;
+                const url = buildNaverSearchUrl(formData.name || '');
                 window.open(url, '_blank');
               }}
               className="flex items-center space-x-1 text-[10px] text-milk-tea-400 hover:text-milk-tea-600"
@@ -438,7 +438,7 @@ export const SpotFormFields: React.FC<SpotFormFieldsProps> = ({ formData, setFor
             <span>地址</span>
             <button
               type="button"
-              onClick={() => window.open(`https://map.naver.com/v5/search/${encodeURIComponent(formData.name || '')}`, '_blank')}
+              onClick={() => window.open(buildNaverSearchUrl(formData.name || ''), '_blank')}
               className="text-[10px] text-milk-tea-400 hover:text-milk-tea-600 flex items-center"
             >
               <ExternalLink size={10} className="mr-1" /> 在 Naver Map 搜尋
