@@ -315,10 +315,14 @@ export const TripOverview: React.FC<TripOverviewProps> = ({ onBack }) => {
         document.body,
       )}
 
-      {/* ── 雲端同步面板 ── (portaled, same reason as above) */}
-      <AnimatePresence>
-        {showSyncPanel && createPortal(
-          <>
+      {/* ── 雲端同步面板 ── (portaled, same reason as above)
+          createPortal must wrap AnimatePresence, not the other way around:
+          AnimatePresence filters its children with isValidElement, which
+          returns false for portal nodes, so the panel never renders. */}
+      {createPortal(
+        <AnimatePresence>
+          {showSyncPanel && (
+            <>
             <div
               className="fixed inset-0 z-[60] bg-black/40 backdrop-blur-sm"
               onClick={() => setShowSyncPanel(false)}
@@ -401,10 +405,11 @@ export const TripOverview: React.FC<TripOverviewProps> = ({ onBack }) => {
                 )}
               </div>
             </motion.div>
-          </>,
-          document.body,
-        )}
-      </AnimatePresence>
+          </>
+          )}
+        </AnimatePresence>,
+        document.body,
+      )}
 
       {/* Modals */}
       <SpotEditModal />

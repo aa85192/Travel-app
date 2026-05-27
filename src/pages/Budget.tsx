@@ -529,21 +529,26 @@ export const Budget: React.FC<BudgetProps> = ({ trip, onUpdateTrip }) => {
 
       {/* Add Expense Modal — portaled to <body> so the per-tab motion.div
           doesn't trap it inside a stacking context where BottomNav covers
-          the confirm button. */}
-      <AnimatePresence>
-        {showAddExpense && createPortal(
-          <div
-            className="fixed inset-x-0 top-0 z-[60] flex items-end justify-center bg-black/40 backdrop-blur-sm"
-            style={{ height: '100dvh' }}
-          >
-            <motion.div
-              initial={{ y: '100%' }}
-              animate={{ y: 0 }}
-              exit={{ y: '100%' }}
-              transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-              className="bg-white w-full max-w-md rounded-t-3xl p-6 overflow-y-auto max-h-full"
-              style={{ paddingBottom: 'max(1.5rem, env(safe-area-inset-bottom))' }}
+          the confirm button. createPortal must wrap AnimatePresence (not
+          the other way around): AnimatePresence filters its children with
+          isValidElement, which returns false for portal nodes, so an
+          AnimatePresence whose child is a createPortal call renders
+          nothing at all. */}
+      {createPortal(
+        <AnimatePresence>
+          {showAddExpense && (
+            <div
+              className="fixed inset-x-0 top-0 z-[60] flex items-end justify-center bg-black/40 backdrop-blur-sm"
+              style={{ height: '100dvh' }}
             >
+              <motion.div
+                initial={{ y: '100%' }}
+                animate={{ y: 0 }}
+                exit={{ y: '100%' }}
+                transition={{ type: 'spring', damping: 25, stiffness: 300 }}
+                className="bg-white w-full max-w-md rounded-t-3xl p-6 overflow-y-auto max-h-full"
+                style={{ paddingBottom: 'max(1.5rem, env(safe-area-inset-bottom))' }}
+              >
               <div className="flex justify-between items-center mb-6">
                 <h2 className="text-xl font-bold">新增支出</h2>
                 <button onClick={() => setShowAddExpense(false)} className="text-milk-tea-300">取消</button>
@@ -641,22 +646,24 @@ export const Budget: React.FC<BudgetProps> = ({ trip, onUpdateTrip }) => {
                   確認新增
                 </button>
               </div>
-            </motion.div>
-          </div>,
-          document.body,
-        )}
-      </AnimatePresence>
+              </motion.div>
+            </div>
+          )}
+        </AnimatePresence>,
+        document.body,
+      )}
 
       {/* Add Participant Modal */}
-      <AnimatePresence>
-        {showAddParticipant && createPortal(
-          <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 backdrop-blur-sm p-6">
-            <motion.div 
-              initial={{ scale: 0.9, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.9, opacity: 0 }}
-              className="bg-white w-full max-w-sm rounded-3xl p-6"
-            >
+      {createPortal(
+        <AnimatePresence>
+          {showAddParticipant && (
+            <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 backdrop-blur-sm p-6">
+              <motion.div
+                initial={{ scale: 0.9, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                exit={{ scale: 0.9, opacity: 0 }}
+                className="bg-white w-full max-w-sm rounded-3xl p-6"
+              >
               <h2 className="text-xl font-bold mb-6">新增旅伴</h2>
               <div className="space-y-4">
                 <input 
@@ -685,22 +692,24 @@ export const Budget: React.FC<BudgetProps> = ({ trip, onUpdateTrip }) => {
                   <button onClick={handleAddParticipant} className="flex-1 py-3 bg-milk-tea-500 text-white rounded-xl font-bold shadow-md">確認</button>
                 </div>
               </div>
-            </motion.div>
-          </div>,
-          document.body,
-        )}
-      </AnimatePresence>
+              </motion.div>
+            </div>
+          )}
+        </AnimatePresence>,
+        document.body,
+      )}
 
       {/* Edit Participant Modal */}
-      <AnimatePresence>
-        {editingParticipant && createPortal(
-          <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 backdrop-blur-sm p-6">
-            <motion.div
-              initial={{ scale: 0.9, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.9, opacity: 0 }}
-              className="bg-white w-full max-w-sm rounded-3xl p-6"
-            >
+      {createPortal(
+        <AnimatePresence>
+          {editingParticipant && (
+            <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 backdrop-blur-sm p-6">
+              <motion.div
+                initial={{ scale: 0.9, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                exit={{ scale: 0.9, opacity: 0 }}
+                className="bg-white w-full max-w-sm rounded-3xl p-6"
+              >
               <h2 className="text-xl font-bold mb-6">編輯旅伴</h2>
               <div className="space-y-4">
                 <input
@@ -729,11 +738,12 @@ export const Budget: React.FC<BudgetProps> = ({ trip, onUpdateTrip }) => {
                   <button onClick={handleEditParticipant} className="flex-1 py-3 bg-milk-tea-500 text-white rounded-xl font-bold shadow-md">確認</button>
                 </div>
               </div>
-            </motion.div>
-          </div>,
-          document.body,
-        )}
-      </AnimatePresence>
+              </motion.div>
+            </div>
+          )}
+        </AnimatePresence>,
+        document.body,
+      )}
     </div>
   );
 };
