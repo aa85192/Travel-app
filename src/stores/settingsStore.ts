@@ -130,6 +130,14 @@ export const useSettingsStore = create<SettingsState>()(
   )
 );
 
+// Apply the persisted theme at import time — this module is imported before
+// React renders, so a dark-mode user no longer gets a flash of the light
+// palette on every load (the previous App.tsx useEffect ran after first paint).
+if (typeof window !== 'undefined') {
+  const { themeHue, themeMode } = useSettingsStore.getState();
+  applyTheme(themeHue, themeMode);
+}
+
 // Auto-mode: react to OS theme changes
 if (typeof window !== 'undefined') {
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {

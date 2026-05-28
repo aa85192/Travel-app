@@ -68,9 +68,12 @@ export function recalculateDayTransits(day: DayPlan): Transit[] {
     const from = day.spots[i];
     const to = day.spots[i + 1];
 
-    // 嘗試找回舊 transit 的 selectedMode
+    // 嘗試找回舊 transit 的 selectedMode。也比對「反向」的 pair，
+    // 這樣使用者把 A→B 重新排序成 B→A 時，先前選的交通方式
+    // （地鐵/計程車…）不會被默默重設回步行。
     const oldTransit = day.transits.find(
-      t => t.fromSpotId === from.id && t.toSpotId === to.id
+      t => (t.fromSpotId === from.id && t.toSpotId === to.id) ||
+           (t.fromSpotId === to.id && t.toSpotId === from.id)
     );
     const selectedMode = oldTransit?.selectedMode || 'walking';
 

@@ -63,7 +63,17 @@ export const WeatherStrip: React.FC<WeatherStripProps> = ({ weather, currentDate
   };
   const targetDate = normalize(currentDate);
   const currentIdx = weather.findIndex((w) => normalize(w.date) === targetDate);
-  if (currentIdx === -1) return null;
+  // Forecast loaded, but this particular day falls outside its window
+  // (e.g. a long trip whose later days exceed Open-Meteo's 16-day range).
+  // Show a note instead of a blank gap.
+  if (currentIdx === -1) {
+    return (
+      <div className="flex items-center space-x-2 bg-white/60 border border-milk-tea-100 rounded-2xl px-4 py-2.5">
+        <span className="text-lg">🔭</span>
+        <p className="text-[10px] font-bold text-milk-tea-500">本日尚無天氣預報資料</p>
+      </div>
+    );
+  }
 
   const start = Math.max(0, currentIdx - 2);
   const end   = Math.min(weather.length - 1, currentIdx + 2);

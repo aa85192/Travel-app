@@ -10,14 +10,18 @@ interface TagInputProps {
 export const TagInput: React.FC<TagInputProps> = ({ tags, onChange, placeholder = '輸入標籤...' }) => {
   const [inputValue, setInputValue] = useState('');
 
+  const commit = () => {
+    const tag = inputValue.trim().replace(/^#/, '');
+    if (tag && !tags.includes(tag)) {
+      onChange([...tags, tag]);
+    }
+    setInputValue('');
+  };
+
   const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
-      const tag = inputValue.trim().replace(/^#/, '');
-      if (tag && !tags.includes(tag)) {
-        onChange([...tags, tag]);
-        setInputValue('');
-      }
+      commit();
     } else if (e.key === 'Backspace' && !inputValue && tags.length > 0) {
       onChange(tags.slice(0, -1));
     }
@@ -49,6 +53,7 @@ export const TagInput: React.FC<TagInputProps> = ({ tags, onChange, placeholder 
         value={inputValue}
         onChange={(e) => setInputValue(e.target.value)}
         onKeyDown={handleKeyDown}
+        onBlur={commit}
         placeholder={tags.length === 0 ? placeholder : ''}
         className="flex-1 min-w-[80px] bg-transparent border-none outline-none text-sm text-milk-tea-800 placeholder:text-milk-tea-300"
       />

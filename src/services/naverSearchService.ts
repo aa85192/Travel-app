@@ -43,7 +43,7 @@ export async function searchNaverPlaces(query: string): Promise<PlaceResult[]> {
 
   const data = await res.json();
 
-  return (data.items as any[]).map((item: any) => {
+  return ((data?.items as any[]) ?? []).map((item: any) => {
     // 去除 HTML 標籤（Naver 在 title 中使用 <b> 標記）
     const name = item.title.replace(/<[^>]+>/g, '');
     // mapx/mapy 是 WGS84 * 1e7

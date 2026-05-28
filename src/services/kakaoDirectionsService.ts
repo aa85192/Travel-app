@@ -51,8 +51,10 @@ export async function fetchKakaoCarRoute(
     console.log('[kakaoDirectionsService] Response status:', res.status);
 
     if (!res.ok) {
-      const errData = await res.json();
-      console.error('[kakaoDirectionsService] API error:', errData);
+      // Error body may be non-JSON (e.g. a Cloudflare HTML 502) — don't let
+      // res.json() throw over the real status.
+      const errData = await res.json().catch(() => null);
+      console.error('[kakaoDirectionsService] API error:', res.status, errData);
       return null;
     }
 

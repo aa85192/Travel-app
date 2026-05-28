@@ -90,18 +90,30 @@ export const MapPage: React.FC<MapPageProps> = ({ onBack }) => {
     }
 
     let cancelled = false;
+    const onReady = () => {
+      // autoload=false 需呼叫 load() callback 確保所有 class 就緒
+      window.kakao.maps.load(() => {
+        if (cancelled) return;
+        setSdkReady(true);
+      });
+    };
+
+    // Reuse the SDK script MiniMap (or a previous mount) may have already
+    // injected — both now tag it `data-kakao-sdk` — instead of appending a
+    // duplicate <script>.
+    const existing = document.querySelector('script[data-kakao-sdk]') as HTMLScriptElement | null;
+    if (existing) {
+      if (window.kakao?.maps?.LatLng) onReady();
+      else existing.addEventListener('load', onReady);
+      return () => { cancelled = true; };
+    }
+
     console.log('[MapPage] Loading Kakao Maps SDK...');
     const script = document.createElement('script');
     script.src = `https://dapi.kakao.com/v2/maps/sdk.js?appkey=${JS_KEY}&autoload=false`;
     script.async = true;
-    script.onload = () => {
-      // autoload=false 需呼叫 load() callback 確保所有 class 就緒
-      window.kakao.maps.load(() => {
-        if (cancelled) return;
-        console.log('[MapPage] Kakao Maps SDK fully ready');
-        setSdkReady(true);
-      });
-    };
+    script.dataset.kakaoSdk = '1';
+    script.onload = onReady;
     script.onerror = (e) => {
       if (cancelled) return;
       console.error('[MapPage] Failed to load Kakao Maps SDK', e);
