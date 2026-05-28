@@ -81,6 +81,23 @@ export const Budget: React.FC<BudgetProps> = ({ trip, onUpdateTrip }) => {
     return { value: amount, label: from };
   };
 
+  // Normalize any expense amount to KRW. The settlement sums across all
+  // shared expenses and the UI labels the result as KRW, so without this a
+  // 100 USD and a 100 KRW expense would both count as 100 — wildly wrong
+  // splits. KRW expenses pass straight through, so KRW-only trips (the
+  // common case) are completely unaffected.
+  const toKRW = (amount: number, currency?: string): number => {
+    const c = (currency || 'KRW').toUpperCase();
+    if (c === 'KRW') return amount;
+    if (c === 'TWD') return rateData ? amount * rateData.KRW : amount;
+    // Other currencies via the TWD-based market table:
+    //   rates[c]  = units of <c> per 1 TWD ; rates.KRW = KRW per 1 TWD
+    if (rates && Number.isFinite(rates[c]) && rates[c] > 0 && Number.isFinite(rates.KRW)) {
+      return (amount / rates[c]) * rates.KRW;
+    }
+    return amount; // no rate available → best effort, no worse than before
+  };
+
   const refreshRates = async () => {
     setLoadingRates(true);
     const [krwTwd, allRates] = await Promise.all([
@@ -95,6 +112,24 @@ export const Budget: React.FC<BudgetProps> = ({ trip, onUpdateTrip }) => {
     } else if (krwTwd) {
       addToast(`已更新匯率（${krwTwd.source === 'visa' ? 'Visa' : '市場'}）`, 'success');
     }
+  };
+
+  // Re-seed the form from the *current* participants every time the modal
+  // opens. The useState initializer only runs once at mount, so a participant
+  // added afterwards would otherwise be missing from the default split (and
+  // silently left out of the bill).
+  const openAddExpense = () => {
+    setNewExpense({
+      title: '',
+      amount: 0,
+      currency: 'KRW',
+      payerId: trip.participants[0]?.id || '',
+      splitWithIds: trip.participants.map((p) => p.id),
+      date: new Date().toISOString().split('T')[0],
+      category: 'other',
+      isShared: true,
+    });
+    setShowAddExpense(true);
   };
 
   const handleAddExpense = () => {
@@ -115,7 +150,7 @@ export const Budget: React.FC<BudgetProps> = ({ trip, onUpdateTrip }) => {
     }
     const expense: Expense = {
       ...(newExpense as Expense),
-      id: `e_${Date.now()}`,
+      id: `e_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
     };
     onUpdateTrip({
       ...trip,
@@ -142,7 +177,7 @@ export const Budget: React.FC<BudgetProps> = ({ trip, onUpdateTrip }) => {
     const participant: Participant = {
       ...newParticipant,
       name: newParticipant.name.trim(),
-      id: `p_${Date.now()}`,
+      id: `p_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
     };
     onUpdateTrip({
       ...trip,
@@ -215,8 +250,9 @@ export const Budget: React.FC<BudgetProps> = ({ trip, onUpdateTrip }) => {
         if (!valid.has(exp.payerId)) return;
         const splitters = (exp.splitWithIds ?? []).filter((id) => valid.has(id));
         if (splitters.length === 0) return;
-        balances[exp.payerId] += exp.amount;
-        const share = exp.amount / splitters.length;
+        const amountKRW = toKRW(exp.amount, exp.currency);
+        balances[exp.payerId] += amountKRW;
+        const share = amountKRW / splitters.length;
         splitters.forEach((id) => {
           balances[id] -= share;
         });
@@ -293,7 +329,7 @@ export const Budget: React.FC<BudgetProps> = ({ trip, onUpdateTrip }) => {
         {activeView === 'expenses' && (
           <div className="space-y-3">
             <button
-              onClick={() => setShowAddExpense(true)}
+              onClick={openAddExpense}
               className="w-full py-3 bg-milk-tea-500 text-white rounded-xl font-bold shadow-md flex items-center justify-center space-x-2"
             >
               <Plus className="w-5 h-5" />

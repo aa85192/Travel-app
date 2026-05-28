@@ -10,13 +10,17 @@ export const SpotEditModal: React.FC = () => {
   const { trip, updateSpot } = useTripStore();
   const [formData, setFormData] = useState<Partial<Spot>>({});
 
+  // Only re-seed when the modal *opens*. Depending on `trip` here would
+  // overwrite the user's in-progress edits whenever any unrelated trip
+  // mutation pushes a new store reference (matches TripInfoEditModal).
   useEffect(() => {
     if (activeModal === 'spot-edit' && editingContext?.spotId) {
       const day = trip.days.find((d) => d.dayNumber === editingContext.dayNumber);
       const spot = day?.spots.find((s) => s.id === editingContext.spotId);
       if (spot) setFormData(spot);
     }
-  }, [activeModal, editingContext, trip]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeModal]);
 
   const handleSave = () => {
     if (!editingContext?.spotId || !editingContext?.dayNumber) {

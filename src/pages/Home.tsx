@@ -3,6 +3,7 @@ import { Download, Upload, MapPin, ChevronRight, Wallet, Plane,
   BedDouble, Store, Compass, Edit2, Check, X, Plus, Trash2, ChevronDown } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Trip, CollectionCategory, CollectionLink } from '../types';
+import { isValidTrip } from '../utils/isValidTrip';
 import { useUIStore } from '../stores/uiStore';
 import { getAuthName } from '../components/PasswordGate';
 import { Flight, formatFlightDate, loadFlights, saveFlights } from '../config/flights';
@@ -581,10 +582,22 @@ export const Home: React.FC<HomeProps> = ({ trip, onUpdateTrip, onNavigate }) =>
     const file = e.target.files?.[0]; if (!file) return;
     const reader = new FileReader();
     reader.onload = (ev) => {
-      try { onUpdateTrip(JSON.parse(ev.target?.result as string)); addToast('行程匯入成功！', 'success'); }
-      catch { addToast('匯入失敗，請檢查檔案格式。', 'error'); }
+      try {
+        const parsed = JSON.parse(ev.target?.result as string);
+        if (!isValidTrip(parsed)) {
+          addToast('匯入失敗：這不是有效的行程檔案。', 'error');
+          return;
+        }
+        onUpdateTrip(parsed);
+        addToast('行程匯入成功！', 'success');
+      } catch {
+        addToast('匯入失敗，請檢查檔案格式。', 'error');
+      }
     };
+    reader.onerror = () => addToast('讀取檔案失敗，請再試一次。', 'error');
     reader.readAsText(file);
+    // Reset so re-importing the same file fires onChange again.
+    e.target.value = '';
   };
 
   return (

@@ -12,6 +12,7 @@ export const DayEditModal: React.FC = () => {
   const [date, setDate] = useState('');
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
+  // Only re-seed when the modal *opens* — see SpotEditModal/TripInfoEditModal.
   useEffect(() => {
     if (activeModal === 'day-edit' && editingContext?.dayNumber) {
       const day = trip.days.find((d) => d.dayNumber === editingContext.dayNumber);
@@ -20,7 +21,8 @@ export const DayEditModal: React.FC = () => {
         setDate(day.date);
       }
     }
-  }, [activeModal, editingContext, trip]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeModal]);
 
   const handleSave = () => {
     if (!editingContext?.dayNumber) return;
@@ -31,6 +33,11 @@ export const DayEditModal: React.FC = () => {
 
   const handleDelete = () => {
     if (!editingContext?.dayNumber) return;
+    if (trip.days.length <= 1) {
+      addToast('行程至少需保留一天', 'warning');
+      setShowDeleteConfirm(false);
+      return;
+    }
     deleteDay(editingContext.dayNumber);
     addToast('Day 已刪除', 'success');
     closeModal();

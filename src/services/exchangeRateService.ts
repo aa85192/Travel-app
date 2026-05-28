@@ -85,7 +85,12 @@ export async function fetchKrwTwdRate(): Promise<RateResult | null> {
 /** 舊介面保留（供其他地方使用） */
 export async function fetchExchangeRates(baseCurrency: string = 'TWD') {
   try {
-    const response = await fetch(`https://open.er-api.com/v6/latest/${baseCurrency}`);
+    // Without a timeout a hung connection leaves Budget's `loadingRates`
+    // spinner running forever (this is awaited in a Promise.all alongside
+    // the Visa rate fetch).
+    const response = await fetch(`https://open.er-api.com/v6/latest/${baseCurrency}`, {
+      signal: abortAfter(6000),
+    });
     if (!response.ok) throw new Error('Failed to fetch exchange rates');
     const data = await response.json();
     return data.rates;

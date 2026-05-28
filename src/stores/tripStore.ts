@@ -114,10 +114,14 @@ export const useTripStore = create<TripState>()(
       }),
 
       addDay: () => set((state) => {
+        // Guard the zero-days case (reachable by deleting every day): fall
+        // back to the trip start date so `new Date(undefined)` can't throw.
         const lastDay = state.trip.days[state.trip.days.length - 1];
-        const nextDate = new Date(lastDay.date);
-        nextDate.setDate(nextDate.getDate() + 1);
-        
+        const baseDate = lastDay?.date || state.trip.startDate;
+        const parsed = new Date(baseDate);
+        const nextDate = Number.isNaN(parsed.getTime()) ? new Date() : parsed;
+        if (state.trip.days.length > 0) nextDate.setDate(nextDate.getDate() + 1);
+
         const newDay: DayPlan = {
           dayNumber: state.trip.days.length + 1,
           date: nextDate.toISOString().split('T')[0],
@@ -174,7 +178,7 @@ export const useTripStore = create<TripState>()(
           if (day.dayNumber === dayNumber) {
             const newSpot: Spot = {
               ...spotData,
-              id: `spot_${Date.now()}`,
+              id: `spot_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
               order: day.spots.length,
             };
             const updatedDay = { ...day, spots: [...day.spots, newSpot] };

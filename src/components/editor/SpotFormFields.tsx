@@ -464,8 +464,11 @@ export const SpotFormFields: React.FC<SpotFormFieldsProps> = ({ formData, setFor
             <input
               type="number"
               step="any"
-              value={formData.lat || ''}
-              onChange={(e) => setFormData({ ...formData, lat: parseFloat(e.target.value) })}
+              value={formData.lat ?? ''}
+              onChange={(e) => {
+                const v = parseFloat(e.target.value);
+                setFormData({ ...formData, lat: Number.isNaN(v) ? undefined : v });
+              }}
               className="w-full px-4 py-3 bg-white border border-milk-tea-200 rounded-xl text-sm focus:border-milk-tea-400 outline-none transition-colors font-mono"
             />
           </div>
@@ -476,8 +479,11 @@ export const SpotFormFields: React.FC<SpotFormFieldsProps> = ({ formData, setFor
             <input
               type="number"
               step="any"
-              value={formData.lng || ''}
-              onChange={(e) => setFormData({ ...formData, lng: parseFloat(e.target.value) })}
+              value={formData.lng ?? ''}
+              onChange={(e) => {
+                const v = parseFloat(e.target.value);
+                setFormData({ ...formData, lng: Number.isNaN(v) ? undefined : v });
+              }}
               className="w-full px-4 py-3 bg-white border border-milk-tea-200 rounded-xl text-sm focus:border-milk-tea-400 outline-none transition-colors font-mono"
             />
           </div>
@@ -579,8 +585,11 @@ export const SpotFormFields: React.FC<SpotFormFieldsProps> = ({ formData, setFor
             <CircleDollarSign size={16} className="absolute left-4 top-3.5 text-milk-tea-300" />
             <input
               type="number"
-              value={formData.cost || ''}
-              onChange={(e) => setFormData({ ...formData, cost: parseFloat(e.target.value) })}
+              value={formData.cost ?? ''}
+              onChange={(e) => {
+                const v = parseFloat(e.target.value);
+                setFormData({ ...formData, cost: Number.isNaN(v) ? undefined : v });
+              }}
               className="w-full pl-11 pr-4 py-3 bg-white border border-milk-tea-200 rounded-xl text-sm focus:border-milk-tea-400 outline-none transition-colors font-mono"
               placeholder="例如：3000"
             />

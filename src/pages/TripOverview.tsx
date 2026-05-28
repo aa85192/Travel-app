@@ -20,6 +20,7 @@ import { ReorderModeBanner } from '../components/reorder/ReorderModeBanner';
 import { SpotReorderMode } from '../components/reorder/SpotReorderMode';
 import { DayReorderMode } from '../components/reorder/DayReorderMode';
 import { saveTrip, loadTrip, getOrCreateSyncCode } from '../services/syncService';
+import { isValidTrip } from '../utils/isValidTrip';
 import { StoryCardExporter } from '../components/share/StoryCardExporter';
 
 interface TripOverviewProps {
@@ -44,6 +45,15 @@ export const TripOverview: React.FC<TripOverviewProps> = ({ onBack }) => {
   const [syncStatus, setSyncStatus] = useState<'idle' | 'saved' | 'loaded' | 'error'>('idle');
 
   const activeDayPlan = trip.days.find((d) => d.dayNumber === currentDay);
+
+  // After a day is deleted (and the rest renumbered), a stale `currentDay`
+  // would point at nothing and the header rendered "未命名的一天 · undefined".
+  // Snap back to a day that actually exists.
+  useEffect(() => {
+    if (trip.days.length > 0 && !trip.days.some((d) => d.dayNumber === currentDay)) {
+      setCurrentDay(Math.min(currentDay, trip.days.length) || 1);
+    }
+  }, [trip.days.length, currentDay]);
 
   const handleEditTrip = () => {
     openModal('trip-info', { tripId: trip.id, dayNumber: 1 });
@@ -74,11 +84,14 @@ export const TripOverview: React.FC<TripOverviewProps> = ({ onBack }) => {
     setSyncStatus('idle');
     const data = await loadTrip(loadCode);
     setSyncLoading(false);
-    if (data) {
-      setTrip(data as any);
+    if (data && isValidTrip(data)) {
+      setTrip(data);
       setSyncStatus('loaded');
       setShowSyncPanel(false);
       addToast('行程載入成功！', 'success');
+    } else if (data) {
+      setSyncStatus('error');
+      addToast('雲端資料格式有誤，無法載入', 'error');
     } else {
       setSyncStatus('error');
       addToast('找不到該代碼的行程', 'error');
