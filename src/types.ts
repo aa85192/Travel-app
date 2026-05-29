@@ -129,4 +129,6 @@ export interface Trip {
   savedSpots?: { id: string; name: string; address?: string; category: string }[];
   /** Todos not linked to any spot. Optional `date` groups them under a specific day; otherwise they live in the global 未分類 section. */
   unclassifiedTodos?: TodoItem[];
+  /** Epoch ms of the last edit. Used by cloud auto-sync for last-write-wins. */
+  updatedAt?: number;
 }

@@ -12,6 +12,9 @@ import { PasswordGate, isAuthenticated } from './components/PasswordGate';
 import { useTripStore } from './stores/tripStore';
 import { useUIStore } from './stores/uiStore';
 import { useSettingsStore, applyTheme } from './stores/settingsStore';
+import { scheduleAutoSync, autoSyncPull } from './services/syncService';
+import { isValidTrip } from './utils/isValidTrip';
+import { Trip } from './types';
 
 
 export default function App() {
@@ -31,6 +34,41 @@ export default function App() {
       setNavigateTo(null);
     }
   }, [navigateTo, setNavigateTo]);
+
+  // Keep a ref so the visibilitychange handler always reads the latest trip
+  // without being recreated on every state change.
+  const tripRef = React.useRef(trip);
+  tripRef.current = trip;
+
+  // Auto-push: debounced 3s after every local trip mutation.
+  // Skip the very first render (persisted restore from localStorage).
+  const isMountedRef = React.useRef(false);
+  React.useEffect(() => {
+    if (!isMountedRef.current) {
+      isMountedRef.current = true;
+      return;
+    }
+    scheduleAutoSync(trip);
+  }, [trip]);
+
+  // Auto-pull: on tab/app focus, fetch cloud and apply if newer.
+  React.useEffect(() => {
+    if (!authed) return;
+
+    const handleVisibility = async () => {
+      if (document.visibilityState !== 'visible') return;
+      const remote = await autoSyncPull(tripRef.current.updatedAt);
+      if (remote && isValidTrip(remote)) {
+        setTrip(remote as Trip);
+      }
+    };
+
+    // Pull once on mount (catches changes made on another device while offline)
+    handleVisibility();
+
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => document.removeEventListener('visibilitychange', handleVisibility);
+  }, [authed, setTrip]);
 
   // 未登入 → 顯示密碼輸入頁
   if (!authed) {
