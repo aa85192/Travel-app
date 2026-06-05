@@ -8,35 +8,73 @@ import { abortAfter } from '../utils/abortAfter';
 import { getAuthHash } from '../components/PasswordGate';
 
 const WORKER_URL = 'https://visa-rate.aa85192.workers.dev';
-const CODE_KEY = 'travel-sync-code';
+/** 使用者「加入」旅伴共享代碼時才會寫入；存在時優先採用，讓雙方持續同步同一個 bucket。 */
+const JOIN_KEY = 'travel-sync-join';
+/** 未登入時的隨機代碼後備（正常情況下密碼閘門會先攔截，不會用到）。 */
+const FALLBACK_KEY = 'travel-sync-code';
+
+const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 /** 產生 6 碼大寫英數代碼（排除易混淆字元） */
 export function generateSyncCode(): string {
-  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   let code = '';
   for (let i = 0; i < 6; i++) {
-    code += chars[Math.floor(Math.random() * chars.length)];
-  }
-  return code;
-}
-
-/** 取得或建立本機同步代碼 */
-export function getOrCreateSyncCode(): string {
-  let code = localStorage.getItem(CODE_KEY);
-  if (!code) {
-    code = generateSyncCode();
-    localStorage.setItem(CODE_KEY, code);
+    code += CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)];
   }
   return code;
 }
 
 /**
- * 取得由密碼雜湊衍生的共享同步代碼。
- * 同一密碼的所有裝置使用相同的 KV bucket，實現自動跨裝置同步。
+ * 由密碼雜湊「確定性」地衍生 6 碼大寫英數代碼。
+ * 同一密碼在任何裝置都會算出相同代碼，因此能自動匯聚到同一個 KV bucket。
+ * 必須是 [A-Z0-9]{6} —— Worker 的 GET 路由只接受 [A-Z0-9]{4,10}，
+ * 舊版的 `auto_<hash>`（含底線、長度 21）永遠無法被讀回，導致同步完全失效。
+ */
+function deriveSyncCode(hash: string): string {
+  let code = '';
+  for (let i = 0; i < 6; i++) {
+    const byte = parseInt(hash.slice(i * 2, i * 2 + 2), 16);
+    code += CODE_CHARS[(Number.isNaN(byte) ? i : byte) % CODE_CHARS.length];
+  }
+  return code;
+}
+
+/**
+ * 取得這台裝置實際使用的同步代碼。自動同步、手動儲存、UI 顯示全部共用這一個代碼，
+ * 確保畫面上看到的代碼就是資料真正存放的位置。
+ * - 若曾經以代碼「加入」旅伴行程 → 優先使用該共享代碼。
+ * - 否則由登入密碼雜湊衍生 → 同密碼的所有裝置自動匯聚。
+ */
+export function getOrCreateSyncCode(): string {
+  const joined = localStorage.getItem(JOIN_KEY);
+  if (joined) return joined;
+
+  const hash = getAuthHash();
+  if (hash) return deriveSyncCode(hash);
+
+  // 未登入後備：保留一組隨機代碼
+  let code = localStorage.getItem(FALLBACK_KEY);
+  if (!code) {
+    code = generateSyncCode();
+    localStorage.setItem(FALLBACK_KEY, code);
+  }
+  return code;
+}
+
+/**
+ * 記住以代碼加入的旅伴 bucket，使之後的自動同步都推送／拉取到同一個共享 bucket。
+ * 在成功用代碼載入行程後呼叫。
+ */
+export function setSyncCode(code: string): void {
+  localStorage.setItem(JOIN_KEY, code.toUpperCase().trim());
+}
+
+/**
+ * 取得共享同步代碼。與 {@link getOrCreateSyncCode} 同源，
+ * 讓自動同步與手動分享使用完全相同的代碼。
  */
 export function getSharedSyncCode(): string | null {
-  const hash = getAuthHash();
-  return hash ? `auto_${hash.slice(0, 16)}` : null;
+  return getOrCreateSyncCode();
 }
 
 /** 儲存行程到雲端，回傳代碼（成功）或 null（失敗） */
