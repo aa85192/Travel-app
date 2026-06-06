@@ -19,7 +19,7 @@ import { CopySpotModal } from '../components/editor/CopySpotModal';
 import { ReorderModeBanner } from '../components/reorder/ReorderModeBanner';
 import { SpotReorderMode } from '../components/reorder/SpotReorderMode';
 import { DayReorderMode } from '../components/reorder/DayReorderMode';
-import { saveTrip, loadTrip, getOrCreateSyncCode } from '../services/syncService';
+import { saveTrip, loadTrip, getOrCreateSyncCode, setSyncCode } from '../services/syncService';
 import { isValidTrip } from '../utils/isValidTrip';
 import { StoryCardExporter } from '../components/share/StoryCardExporter';
 
@@ -37,7 +37,7 @@ export const TripOverview: React.FC<TripOverviewProps> = ({ onBack }) => {
 
   // Cloud Sync
   const [showSyncPanel, setShowSyncPanel] = useState(false);
-  const [syncCode] = useState(() => getOrCreateSyncCode());
+  const [syncCode, setSyncCodeState] = useState(() => getOrCreateSyncCode());
   const [loadCode, setLoadCode] = useState('');
   const [syncSaving, setSyncSaving] = useState(false);
   const [syncLoading, setSyncLoading] = useState(false);
@@ -86,6 +86,9 @@ export const TripOverview: React.FC<TripOverviewProps> = ({ onBack }) => {
     setSyncLoading(false);
     if (data && isValidTrip(data)) {
       setTrip(data);
+      // 記住這組共享代碼，之後的自動同步都跟著旅伴的 bucket 走（含記帳）。
+      setSyncCode(loadCode);
+      setSyncCodeState(loadCode.toUpperCase().trim());
       setSyncStatus('loaded');
       setShowSyncPanel(false);
       addToast('行程載入成功！', 'success');
